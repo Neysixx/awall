@@ -5,9 +5,9 @@ edition = "2021"
 description = "Fonds d'écran ASCII animés, moteur natif"
 
 [dependencies]
-winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "x11", "rwh_06"] }
-glutin = { version = "0.32", default-features = false, features = ["egl", "wayland", "x11"] }
-glutin-winit = { version = "0.5", default-features = false, features = ["egl", "wayland", "x11"] }
+winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "rwh_06"] }
+glutin = { version = "0.32", default-features = false, features = ["egl", "wayland"] }
+glutin-winit = { version = "0.5", default-features = false, features = ["egl", "wayland"] }
 glow = "0.16"
 ab_glyph = "0.2"
 serde = { version = "1", features = ["derive"] }

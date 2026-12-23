@@ -10,7 +10,7 @@ Ubuntu, GNOME Shell 50.1, Wayland, GPU Intel Lunar Lake (pilote xe), écran 32:9
 - `editeur/index.html` : page web, image ou ASCII collé -> grille animée, exporte un `.html` autonome.
   Aussi en ligne : https://claude.ai/artifact/5v1zgHAt6MWGJqn7Li72UK (`window.claude` n'existe que là-bas ; en local le bouton de téléchargement reste caché).
 - `src/` : moteur Rust (winit, glutin, glow). Lit le JSON `const D={...}` du `.html` exporté. Fenêtre ou `--fullscreen`.
-- `assets/wall.frag` : le shader, copie exacte de `FS` dans l'éditeur. Toute modification se fait des deux côtés.
+- `assets/wall.frag` : le shader, copie exacte de `FS` dans l'éditeur (`cargo test` le vérifie). Toute modification se fait des deux côtés.
 - `mesure.py` : compare repos / awall / navigateur.
 
 Format : grille RGBA `cols x rows`, rgb = couleur, a = rang du caractère dans `chars` (trié par densité d'encre).

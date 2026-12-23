@@ -139,3 +139,11 @@ fn atlas(chars: &[char], aw: usize) -> Vec<u8> {
     }
     px
 }
+
+#[cfg(test)]
+mod tests {
+    #[test] fn shader_identique_a_l_editeur() {
+        let editeur = include_str!("../editeur/index.html");
+        assert!(editeur.contains(super::FRAG.trim()), "assets/wall.frag et FS dans editeur/index.html ont divergé");
+    }
+}
