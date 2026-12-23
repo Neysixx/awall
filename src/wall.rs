@@ -1,4 +1,6 @@
 //! Lecture d'un fond : le HTML exporté par la page, ou son JSON seul.
+use std::path::Path;
+
 use base64::Engine;
 use serde::Deserialize;
 
@@ -25,11 +27,11 @@ pub struct Wall {
     pub fps: f32,
 }
 
-pub fn load(path: &str) -> Result<Wall, String> {
-    parse(&std::fs::read_to_string(path).map_err(|e| format!("{path} : {e}"))?).map_err(|e| format!("{path} : {e}"))
+pub fn load(path: &Path) -> Result<Wall, String> {
+    std::fs::read_to_string(path).map_err(|e| e.to_string()).and_then(|s| parse(&s)).map_err(|e| format!("{} : {e}", path.display()))
 }
 
-fn parse(s: &str) -> Result<Wall, String> {
+pub fn parse(s: &str) -> Result<Wall, String> {
     let json = match s.rfind("const D={") { Some(i) => &s[i + 8..], None => s };
     let r = serde_json::Deserializer::from_str(json).into_iter::<Raw>().next()
         .ok_or("fichier vide")?.map_err(|e| format!("ce n'est pas un fond exporté par la page ({e})"))?;

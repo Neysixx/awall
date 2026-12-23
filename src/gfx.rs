@@ -90,6 +90,12 @@ impl Gfx {
         Ok(())
     }
 
+    /// Vrai si le pilote a réinitialisé le GPU : plus rien ne s'affichera avec ce contexte.
+    pub fn lost(&self) -> bool {
+        const CONTEXT_LOST: u32 = 0x0507;
+        unsafe { self.gl.get_error() == CONTEXT_LOST }
+    }
+
     pub fn renderer(&self) -> String { unsafe { self.gl.get_parameter_string(glow::RENDERER) } }
 
     fn resize(&mut self, w: u32, h: u32) {
