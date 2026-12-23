@@ -1,86 +1,97 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Fond d'écran ASCII animé</title>
-<meta name="claude:search" content="Atelier pour transformer une image ou un texte ASCII en fond d'écran animé fait de caractères colorés. On dépose une image, on règle les caractères, les couleurs et le mouvement (vagues, pluie, glitch), puis on télécharge un fichier HTML autonome. Page sombre avec grand aperçu en direct. Aussi appelé : live wallpaper ASCII, convertisseur image vers ASCII, ASCII art generator.">
+<title>awall, fonds d'écran ASCII animés</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#06262b;--deep:#031a1e;--field:#0d3a40;--line:#2b5f65;--ink:#ecf4ef;--soft:#a9c8c6;--hot:#ff7a5c}
+:root{color-scheme:dark;--bg:#06262b;--deep:#031a1e;--field:#0d3a40;--line:#2b5f65;--ink:#ecf4ef;--soft:#a9c8c6;--hot:#ff7a5c;--mono:"DejaVu Sans Mono",ui-monospace,monospace}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600;line-height:1.1;margin:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+h1,h2{font-family:var(--mono);font-weight:700;line-height:1.2;margin:0}h1{font-size:22px}h2{font-size:15px}
+p{margin:0}.note{color:var(--soft);font-size:13px}
 button,select,input,textarea{font:inherit;color:inherit}
-button,select,textarea,input[type=text]{min-height:44px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px 14px}
+button,select,textarea,input[type=text]{min-height:38px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
 button{cursor:pointer}button:hover{border-color:var(--ink)}
+button:disabled,input:disabled,select:disabled{opacity:.45;cursor:default}
 button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
 .main{background:var(--hot);border-color:var(--hot);color:#2a0a02;font-weight:600}
 :focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
 
-<style>
-header{padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
-h1{font-size:clamp(22px,3.4vw,34px)}header p{margin:0;color:var(--soft)}
-#stage{position:sticky;top:0;z-index:2;background:var(--deep);display:flex;justify-content:center;align-items:center}
-#cv{display:block;aspect-ratio:var(--ar,16/9);width:min(100%,calc(62vh*var(--arn,1.778)))}
+#panel{background:var(--bg);padding:20px;display:grid;gap:26px;align-content:start}
+section{display:grid;gap:12px;align-content:start}
+.row{display:flex;flex-wrap:wrap;gap:8px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:grid;gap:4px}label>span{display:flex;justify-content:space-between;gap:12px}output{color:var(--soft);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:24px;accent-color:var(--hot);margin:0}
+input[type=color]{width:100%;height:38px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:4px}
+select{width:100%}
+textarea{width:100%;height:96px;font:12px/1.15 var(--mono);white-space:pre;overflow:auto}
+
+#work{background:var(--deep);display:grid;align-content:start}
+#stage{position:sticky;top:0;z-index:2;background:#000;display:flex;justify-content:center;align-items:center}
+#cv{display:block;aspect-ratio:var(--ar,16/9);width:min(100%,calc(64vh*var(--ar,1.778)))}
 #stage:fullscreen #cv{width:100vw;height:100vh;aspect-ratio:auto}
 #stage.drop{outline:4px dashed var(--hot);outline-offset:-8px}
 .over{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}.over button{background:#031a1ed9}
-@media(max-width:700px){#cv{width:min(100%,calc(42vh*var(--arn,1.778)))}.over{right:8px;bottom:8px}.over button{padding:6px 10px;font-size:14px}}
-</style>
-<header><h1>Fond d'écran ASCII animé</h1><p>Dépose une image, elle devient du texte qui bouge.</p></header>
-<div id="stage"><canvas id="cv" role="img" aria-label="Aperçu du fond d'écran ASCII animé"></canvas>
-<div class="over"><button id="play" type="button">Pause</button><button id="full" type="button">Plein écran</button></div></div>
+#bar,#lib{padding:20px 24px;display:grid;gap:12px}
+#bar .row{align-items:end}#bar label{flex:1 1 200px;max-width:340px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;margin:0;padding:0;list-style:none}
+#cards li{display:grid;gap:6px}
+#cards .open{padding:0;overflow:hidden;min-height:0;background:#000;display:block;line-height:0}
+#cards .open[aria-current=true]{border-color:var(--hot)}
+#cards canvas{width:100%;height:120px;object-fit:cover}
+#cards .foot{display:flex;align-items:center;gap:10px}#cards .foot b{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cards .foot i{font-style:normal;color:var(--hot);font-size:13px}#cards .foot button{min-height:30px;padding:2px 10px;font-size:13px}
 
-<style>
-main{padding:24px max(4vw,16px) 36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:32px 40px;max-width:1320px;margin:auto}
-section{display:grid;gap:14px;align-content:start}h2{font-size:20px}
-.row{display:flex;flex-wrap:wrap;gap:8px}
-label{display:grid;gap:4px}label>span{display:flex;justify-content:space-between;gap:12px}output{color:var(--soft);font-variant-numeric:tabular-nums}
-input[type=range]{width:100%;height:32px;accent-color:var(--hot);margin:0}
-input[type=color]{width:100%;height:44px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:4px}
-select{width:100%}
-textarea{width:100%;height:130px;font:13px/1.15 "DejaVu Sans Mono",ui-monospace,monospace;white-space:pre;overflow:auto}
-.note{margin:0;color:var(--soft);font-size:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-</style>
-<main>
-<section><h2>Ton image</h2>
+@media(min-width:900px){
+ body{display:grid;grid-template-columns:360px 1fr;height:100vh;overflow:hidden}
+ #panel,#work{overflow:auto;height:100vh}
+}
+@media(max-width:899px){body{display:flex;flex-direction:column}#work{display:contents}#stage{order:-1}#cv{width:min(100%,calc(38vh*var(--ar,1.778)))}#bar,#lib{background:var(--deep)}}
+</style></head><body>
+
+<div id="panel">
+<h1>awall</h1>
+<section><h2>Image</h2>
 <div class="row"><button class="main" id="pick" type="button">Choisir une image</button><input id="file" type="file" accept="image/*" hidden></div>
-<p class="note" id="msg" role="status">Tu peux aussi la glisser sur l'aperçu ou la coller.</p>
-<div><p class="note" style="margin-bottom:8px">Exemples dessinés pour tester</p><div class="row" id="demos"></div></div>
-<label><span>Ou colle un ASCII déjà fait</span><textarea id="txt" spellcheck="false" placeholder="Colle ton texte ici"></textarea></label>
+<p class="note" id="msg" role="status">Tu peux aussi la glisser dans la page ou la coller.</p>
+<div class="row" id="demos" role="group" aria-label="Exemples"></div>
+<label><span>Ou colle un ASCII déjà fait</span><textarea id="txt" spellcheck="false"></textarea></label>
 </section>
-<section><h2>Caractères et couleurs</h2>
+<section><h2>Mouvement</h2>
+<div class="row" id="fx" role="group" aria-label="Effet"></div>
+<label><span>Force <output id="o-amt"></output></span><input type="range" id="amt" min="0" max="100"></label>
+<label><span>Vitesse <output id="o-spd"></output></span><input type="range" id="spd" min="10" max="300" step="5"></label>
+<label><span>Images par seconde <output id="o-fps"></output></span><input type="range" id="fps" min="4" max="60"></label>
+<p class="note">15 suffisent à la plupart des effets. Plus ce nombre est haut, plus le fond consomme.</p>
+</section>
+<section><h2>Caractères</h2>
 <label><span>Finesse <output id="o-cols"></output></span><input type="range" id="cols" min="60" max="640" step="4"></label>
 <label><span>Jeu de caractères</span><select id="set"></select></label>
 <label id="own" hidden><span>Tes caractères</span><input type="text" id="custom" maxlength="120"></label>
-<label><span>Couleurs</span><select id="pal"></select></label>
+<label><span>Format d'écran</span><select id="ratio"><option value="ecran" id="mine">Ton écran</option><option value="1.7778">16:9</option><option value="1.6">16:10</option><option value="2.3333">21:9</option><option value="3.5556">32:9</option><option value="0.5625">9:16, téléphone</option></select></label>
+</section>
+<section><h2>Couleurs</h2>
+<label><span>Palette</span><select id="pal"></select></label>
 <label><span>Contraste <output id="o-con"></output></span><input type="range" id="con" min="50" max="200"></label>
 <label><span>Luminosité <output id="o-lum"></output></span><input type="range" id="lum" min="50" max="200"></label>
 <label><span>Lueur derrière les lettres <output id="o-glow"></output></span><input type="range" id="glow" min="0" max="100"></label>
 <div class="two"><label><span>Fond</span><input type="color" id="bg"></label>
 <label><span>Tons</span><button type="button" id="inv" aria-pressed="false">Inverser</button></label></div>
 </section>
-<section><h2>Mouvement</h2>
-<div class="row" id="fx"></div>
-<label><span>Force <output id="o-amt"></output></span><input type="range" id="amt" min="0" max="100"></label>
-<label><span>Vitesse <output id="o-spd"></output></span><input type="range" id="spd" min="10" max="300" step="5"></label>
-<label><span>Images par seconde <output id="o-fps"></output></span><input type="range" id="fps" min="4" max="60"></label>
-<label><span>Format d'écran</span><select id="ratio"><option value="1.7778">16:9</option><option value="1.6">16:10</option><option value="2.3333">21:9</option><option value="3.5556">32:9</option><option value="0.5625">9:16, téléphone</option></select></label>
 <button type="button" id="reset">Remettre les réglages de départ</button>
-</section>
-</main>
+</div>
 
-<style>
-footer{background:var(--deep);padding:28px max(4vw,16px) 40px}.in{max-width:1240px;margin:auto;display:grid;gap:22px}
-dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px}dd{margin:0;font:600 clamp(24px,3.4vw,38px)/1.1 "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}dt{color:var(--soft)}dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
-</style>
-<footer><div class="in"><h2>Ton fond d'écran, en un seul fichier</h2>
-<dl><div><dt>poids du fichier complet</dt><dd id="s-size">…</dd></div><div><dt>caractères à l'écran</dt><dd id="s-grid">…</dd></div><div><dt>calcul CPU de la page par image, GPU non compris</dt><dd id="s-ms">…</dd></div></dl>
-<div class="row"><button class="main" id="save" type="button" hidden>Télécharger le fond (.html)</button><button id="copy" type="button">Copier l'ASCII en texte</button></div>
-<p class="note" id="out" role="status">Le fichier contient l'image en caractères et son moteur. Il fonctionne sans connexion et se met en pause quand il n'est pas visible.</p>
-</div></footer>
+<div id="work">
+<div id="stage"><canvas id="cv" role="img" aria-label="Aperçu du fond d'écran ASCII animé"></canvas>
+<div class="over"><button id="play" type="button">Pause</button><button id="full" type="button">Plein écran</button></div></div>
+<div id="bar">
+<div class="row"><label id="l-name" hidden><span>Nom du fond</span><input type="text" id="name" maxlength="50" autocomplete="off"></label>
+<button class="main" id="use" type="button" hidden>Appliquer au bureau</button><button id="keep" type="button" hidden>Enregistrer</button>
+<button id="save" type="button">Télécharger</button><button id="copy" type="button">Copier l'ASCII</button></div>
+<p class="note" id="out" role="status"></p>
+</div>
+<div id="lib" hidden><h2>Tes fonds</h2><p class="note" id="none">Aucun fond enregistré pour l'instant.</p><ul id="cards"></ul></div>
+</div>
 
 <script>
 /* Moteur : autonome, recopié tel quel dans le fichier exporté.
@@ -138,7 +149,7 @@ void main(){
  gl_FragColor=vec4(mix(bg+col*s.a*glow*(fixe>.5?.12:.55),col,texture2D(A,a).r),1.);
 }`;
   let gl,P,fbo,d,W=0,H=0,playing=true,last=0,clock=0,raf=0,tm=0;
-  const me={ms:0};
+  const me={};
   const hex=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16)/255);
   function init(){
     gl=cv.getContext('webgl',{antialias:false,alpha:false,depth:false,powerPreference:'low-power'});
@@ -175,10 +186,10 @@ void main(){
       gl.uniform3fv(U.bg,hex(d.bg));gl.uniform3fv(U.tint,d.tint)}
   }
   function upload(){gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,d.cols,d.rows,0,gl.RGBA,gl.UNSIGNED_BYTE,d.data);gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,d.cols,d.rows,0,gl.RGBA,gl.UNSIGNED_BYTE,null)}
-  function draw(){if(!d||gl.isContextLost())return;const a=performance.now();size();
+  function draw(){if(!d||gl.isContextLost())return;size();
     gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,d.cols,d.rows);gl.useProgram(P[0].pr);gl.uniform1f(P[0].u.t,clock);gl.drawArrays(gl.TRIANGLES,0,3);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(P[1].pr);gl.drawArrays(gl.TRIANGLES,0,3);
-    me.ms+=(performance.now()-a-me.ms)*.05}
+    }
   function loop(now){raf=0;const dt=Math.min(.25,(now-last)/1000);last=now;clock=(clock+dt*d.spd)%7200;draw();next()}
   /* setTimeout entre deux images : le CPU dort vraiment au lieu de tourner à 60 Hz */
   function next(){clearTimeout(tm);if(raf)cancelAnimationFrame(raf);raf=0;if(!playing||!d||document.hidden)return;tm=setTimeout(()=>{raf=requestAnimationFrame(loop)},Math.max(0,1000/d.fps-10))}
@@ -198,9 +209,11 @@ const $=i=>document.getElementById(i);
 const SETS={Classique:' .:-=+*#%@',Détaillé:" .'`^,:;Il!i~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",Blocs:' ░▒▓█',Binaire:' 01',Lettres:' iltcjrsvzaoneudpqbgkhmwASDRBMW',Points:' ·:∴•●','Les miens':''};
 const PALS={'Celles de l’image':null,Crépuscule:['#5b3b8c','#ff6b6b','#ffe3a3'],Glacier:['#1f5f8b','#5cc8d7','#f2ffff'],Braise:['#7a1f12','#ff7a2e','#fff0b8'],Phosphore:['#0b5a34','#3ddc84','#dcffe6'],Blanc:['#6d7680','#c3cad0','#ffffff']};
 const FX=['Vagues','Courant','Pluie','Étincelles','Balayage','Glitch'];
-const DEF={cols:200,set:'Classique',custom:' .oO@',pal:'Celles de l’image',con:115,lum:110,glow:45,bg:'#050a12',inv:false,fx:1,amt:60,spd:100,fps:15,ratio:'1.7778'};
+const ECRAN=screen.width/screen.height;
+const DEF={cols:Math.min(640,Math.max(60,Math.round(28*ECRAN)*4)),set:'Classique',custom:' .oO@',pal:'Celles de l’image',con:115,lum:110,glow:45,bg:'#050a12',inv:false,fx:1,amt:60,spd:100,fps:15,ratio:'ecran'};
+const ratio=()=>S.ratio==='ecran'?ECRAN:+S.ratio;
 const DEMOS={Côte:0,Planète:1,Méduse:2};
-let S={...DEF},text='',demo='Méduse',src=null,photo='',grid=null,D=null,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,wall=null;
+let S={...DEF},text='',demo='Méduse',src=null,photo='',grid=null,D=null,name='Méduse',opened='',playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,wall=null;
 
 $('set').innerHTML=Object.keys(SETS).map(k=>`<option>${k}</option>`).join('');
 $('pal').innerHTML=Object.keys(PALS).map(k=>`<option>${k}</option>`).join('');
@@ -256,7 +269,7 @@ const rgb=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16));
 function ramp(p,v){const a=rgb(p[v<.5?0:1]),b=rgb(p[v<.5?1:2]),k=v<.5?v*2:v*2-1;return a.map((q,i)=>q+(b[i]-q)*k)}
 
 function build(){
-  const ar=+S.ratio;let cols=S.cols,lines=null;
+  const ar=ratio();let cols=S.cols,lines=null;
   if(text.trim()){
     lines=text.replace(/\x1b\[[0-9;]*m/g,'').replace(/\t/g,'    ').split(/\r?\n/).slice(0,400).map(l=>[...l].slice(0,600));
     while(lines.length&&!lines[0].join('').trim())lines.shift();while(lines.length&&!lines[lines.length-1].join('').trim())lines.pop();
@@ -299,13 +312,13 @@ function build(){
 function apply(){
   D={...grid,fx:S.fx,amt:S.amt/100,glow:S.glow/100,bg:S.bg,spd:S.spd/100,fps:S.fps};
   if(wall)wall.set(D);
-  $('s-grid').textContent=(grid.cols*grid.rows).toLocaleString('fr-FR');
-  $('s-size').textContent=Math.max(1,Math.round(new Blob([html()]).size/1000))+' Ko';
 }
-function html(){
+/* edition : de quoi reprendre les réglages, seulement dans la bibliothèque locale. */
+function html(edition){
   let b='';const a=D.data;for(let i=0;i<a.length;i+=8192)b+=String.fromCharCode(...a.subarray(i,i+8192));
   const j=JSON.stringify({...D,data:btoa(b)}).replace(/</g,'\\u003c');
-  return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fond ASCII</title><style>html,body{margin:0;height:100%;overflow:hidden;background:'+D.bg+'}canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas id="c"></canvas><script>\n'
+  const e=edition?'<script type="application/json" id="edition">'+JSON.stringify({S,text,demo,photo}).replace(/</g,'\\u003c')+'<\/script>\n':'';
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fond ASCII</title><style>html,body{margin:0;height:100%;overflow:hidden;background:'+D.bg+'}canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas id="c"></canvas>'+e+'<script>\n'
     +AsciiWall.toString()+'\nconst D='+j+';\nD.data=Uint8Array.from(atob(D.data),c=>c.charCodeAt(0));\nAsciiWall(document.getElementById("c")).set(D);\n<\/script></body></html>';
 }
 
@@ -318,9 +331,9 @@ function sync(){
   document.querySelectorAll('#fx button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===S.fx));
   document.querySelectorAll('#demos button').forEach(b=>b.setAttribute('aria-pressed',!isT&&b.dataset.k===demo));
   $('play').textContent=playing?'Pause':'Lecture';
-  $('stage').style.setProperty('--ar',S.ratio);$('stage').style.setProperty('--arn',S.ratio);
+  $('stage').style.setProperty('--ar',ratio());if($('name')!==document.activeElement)$('name').value=name;
 }
-const state=()=>({S,text,demo,photo,playing});
+const state=()=>({S,text,demo,photo,playing,name,opened});
 let st=0;
 function save(){clearTimeout(st);st=setTimeout(()=>{try{localStorage.setItem('ascii-wall',JSON.stringify(state()))}catch(e){}},400)}
 let q=0,need=false;
@@ -332,7 +345,7 @@ function useImage(im){
 }
 function load(file){
   if(!file)return;const url=URL.createObjectURL(file),im=new Image();
-  im.onload=()=>{useImage(im);URL.revokeObjectURL(url);photo=src.toDataURL('image/jpeg',.85);demo='';text='';$('txt').value='';say('Image convertie. Elle reste dans ton navigateur.');refresh(true)};
+  im.onload=()=>{useImage(im);URL.revokeObjectURL(url);photo=src.toDataURL('image/jpeg',.85);demo='';text='';$('txt').value='';fresh(file.name.replace(/\.[^.]*$/,''));say('Image convertie. Elle reste dans ton navigateur.');refresh(true)};
   im.onerror=()=>{URL.revokeObjectURL(url);say('Ce fichier ne s’ouvre pas comme une image. Essaie en JPG ou PNG.')};im.src=url;
 }
 
@@ -340,8 +353,8 @@ for(const k of['cols','con','lum','glow','amt','spd','fps'])$(k).addEventListene
 for(const k of['set','pal','ratio','custom','bg'])$(k).addEventListener('input',e=>{S[k]=e.target.value;refresh(k!=='bg')});
 $('inv').onclick=()=>{S.inv=!S.inv;refresh(true)};
 $('fx').onclick=e=>{const b=e.target.closest('button');if(b){S.fx=+b.dataset.i;refresh()}};
-$('demos').onclick=e=>{const b=e.target.closest('button');if(b){demo=b.dataset.k;photo='';text='';$('txt').value='';src=sample(DEMOS[demo]);refresh(true)}};
-$('txt').addEventListener('input',e=>{text=e.target.value;refresh(true)});
+$('demos').onclick=e=>{const b=e.target.closest('button');if(b){demo=b.dataset.k;photo='';text='';$('txt').value='';src=sample(DEMOS[demo]);fresh(demo);refresh(true)}};
+$('txt').addEventListener('input',e=>{if(!text.trim())fresh('ASCII');text=e.target.value;refresh(true)});
 $('reset').onclick=()=>{S={...DEF};refresh(true)};
 $('pick').onclick=()=>$('file').click();
 $('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
@@ -353,23 +366,93 @@ addEventListener('drop',e=>{e.preventDefault();$('stage').classList.remove('drop
 addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();load(f)}});
 $('copy').onclick=async()=>{
   const g=[...D.chars],o=[];for(let y=0;y<D.rows;y++){let l='';for(let x=0;x<D.cols;x++)l+=g[Math.round(D.data[(y*D.cols+x)*4+3]/255*(g.length-1))];o.push(l.trimEnd())}
-  try{await navigator.clipboard.writeText(o.join('\n'));$('out').textContent='ASCII copié, sans les couleurs.'}catch(e){$('out').textContent='La copie a été refusée par le navigateur.'}
+  try{await navigator.clipboard.writeText(o.join('\n'));tell('ASCII copié, sans les couleurs.')}catch(e){tell('La copie a été refusée par le navigateur.')}
 };
-let dl=null;
-$('save').onclick=async()=>{try{await dl.save({filename:'fond-ascii.html',data:new Blob([html()],{type:'text/html'})});$('out').textContent='Fichier prêt. Ouvre-le dans un navigateur et passe en plein écran pour le voir en vrai.'}catch(e){$('out').textContent='Le téléchargement n’a pas abouti. Tu peux réessayer.'}};
-window.claude?.use?.('downloads').then(d=>{dl=d;$('save').hidden=!d}).catch(()=>{});
-setInterval(()=>{if(wall&&playing&&!document.hidden)$('s-ms').textContent=wall.ms.toLocaleString('fr-FR',{maximumFractionDigits:2,minimumFractionDigits:2})+' ms'},1000);
+$('save').onclick=async()=>{
+  const data=new Blob([html()],{type:'text/html'}),filename=(clean(name)||'fond')+'.html';
+  try{
+    const dl=await window.claude?.use?.('downloads');
+    if(dl)await dl.save({filename,data});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)}
+    tell('Fichier téléchargé. Il s’ouvre dans un navigateur ou avec awall.');
+  }catch(e){tell('Le téléchargement n’a pas abouti. Tu peux réessayer.')}
+};
 
-async function start(saved){
-  try{if(!saved?.S)saved=JSON.parse(localStorage.getItem('ascii-wall')||'null')}catch(e){}
-  if(saved?.S){S={...DEF,...saved.S};text=saved.text||'';demo=saved.demo||'';photo=saved.photo||'';if('playing'in saved&&!saved.playing)playing=false}
+/* Bibliothèque et bureau : seulement quand la page est servie par « awall config ». */
+const key=(()=>{const h=location.hash.slice(1);try{if(h){sessionStorage.setItem('awall',h);history.replaceState(null,'','/')}return h||sessionStorage.getItem('awall')||''}catch(e){return h}})();
+const local=location.hostname==='127.0.0.1'&&!!key;
+let lib={fonds:[],courant:null,actif:false};
+const thumbs=new Map();
+function tell(t){$('out').textContent=t}
+const clean=s=>s.replace(/[\/\p{Cc}]/gu,' ').replace(/^[.\s]+/,'').trim().slice(0,50).trim();
+/* Un nouveau départ : le prochain enregistrement ne doit pas écraser le fond ouvert avant. */
+function fresh(t){opened='';name=clean(t)||'Sans titre';tell('');cards()}
+async function api(method,path,body){
+  let r;try{r=await fetch('/api/'+path,{method,body,headers:{'X-Awall':key}})}catch(e){throw Error('Le serveur local est arrêté. Relance awall config.')}
+  const t=await r.text();if(!r.ok)throw Error(t);return t;
+}
+const at=(p,n)=>p+'/'+encodeURIComponent(n);
+const attempt=f=>async()=>{try{await f()}catch(e){tell(e.message)}};
+async function keep(){
+  let want=clean(name)||'Sans titre';
+  if(want!==opened)for(let i=2,b=want;lib.fonds.includes(want);i++)want=b+' '+i;
+  await api('PUT',at('fonds',want),html(true));
+  thumbs.delete(want);name=opened=want;save();await list();return want;
+}
+async function list(){
+  lib=JSON.parse(await api('GET','fonds'));
+  for(const k of thumbs.keys())if(!lib.fonds.includes(k))thumbs.delete(k);
+  await Promise.all(lib.fonds.filter(n=>!thumbs.has(n)).map(async n=>{try{thumbs.set(n,thumb(await api('GET',at('fonds',n))))}catch(e){thumbs.set(n,document.createElement('canvas'))}}));
+  cards();sync();
+}
+function thumb(src){
+  const d=JSON.parse(/^const D=(.*);$/m.exec(src.slice(src.lastIndexOf('\nconst D=')+1))[1]),a=atob(d.data),b=rgb(d.bg),c=document.createElement('canvas');
+  c.width=d.cols;c.height=d.rows*2;const x=c.getContext('2d'),m=x.createImageData(c.width,c.height);
+  for(let y=0;y<c.height;y++)for(let X=0;X<d.cols;X++){const i=((y>>1)*d.cols+X)*4,o=(y*d.cols+X)*4,l=a.charCodeAt(i+3)/255;for(let j=0;j<3;j++)m.data[o+j]=b[j]+(a.charCodeAt(i+j)-b[j])*l;m.data[o+3]=255}
+  x.putImageData(m,0,0);return c;
+}
+function cards(){
+  $('none').hidden=lib.fonds.length>0;
+  $('cards').replaceChildren(...lib.fonds.map(n=>{
+    const li=document.createElement('li'),o=document.createElement('button'),f=document.createElement('div'),b=document.createElement('b'),x=document.createElement('button');
+    o.type=x.type='button';o.className='open';o.setAttribute('aria-label','Ouvrir '+n);o.setAttribute('aria-current',n===opened);o.append(thumbs.get(n));o.onclick=attempt(()=>open(n));
+    f.className='foot';b.textContent=b.title=n;f.append(b);
+    if(n===lib.courant){const i=document.createElement('i');i.textContent=lib.actif?'À l’écran':'Choisi';f.append(i)}
+    x.textContent='Supprimer';x.setAttribute('aria-label','Supprimer '+n);
+    x.onclick=attempt(async()=>{if(x.dataset.sure!=='1'){x.dataset.sure='1';x.textContent='Confirmer';setTimeout(()=>{x.dataset.sure='';x.textContent='Supprimer'},4000);return}
+      await api('DELETE',at('fonds',n));if(opened===n)opened='';await list();tell('« '+n+' » est dans la corbeille.')});
+    f.append(x);li.append(o,f);return li}));
+}
+async function open(n){
+  const e=new DOMParser().parseFromString(await api('GET',at('fonds',n)),'text/html').getElementById('edition');
+  if(!e)throw Error('Ce fond ne contient pas ses réglages : il s’affiche, mais ne se modifie pas ici.');
+  await restore({...JSON.parse(e.textContent),name:n,opened:n});refresh(true);cards();tell('« '+n+' » est ouvert.');
+}
+$('name').oninput=e=>{name=e.target.value;save()};
+$('keep').onclick=attempt(async()=>{const n=await keep();tell('« '+n+' » est enregistré.')});
+$('use').onclick=attempt(async()=>{
+  const n=await keep(),r=JSON.parse(await api('POST',at('appliquer',n)));await list();
+  tell(r.affiche?'« '+n+' » est sur ton bureau.':'« '+n+' » est choisi. Il s’affichera quand l’extension GNOME sera active.');
+});
+
+async function restore(s){
+  S={...DEF,...s.S};text=s.text||'';demo=s.demo||'';photo=s.photo||'';name=s.name||demo||'Sans titre';opened=s.opened||'';src=null;
   if(!(S.set in SETS))S.set=DEF.set;if(!(S.pal in PALS))S.pal=DEF.pal;
   $('txt').value=text;
   if(photo)await new Promise(r=>{const im=new Image();im.onload=()=>{useImage(im);r()};im.onerror=()=>{photo='';r()};im.src=photo});
   if(!src){if(!(demo in DEMOS))demo='Méduse';src=sample(DEMOS[demo])}
-  sync();
+}
+async function start(saved){
+  try{if(!saved?.S)saved=JSON.parse(localStorage.getItem('ascii-wall')||'null')}catch(e){}
+  $('mine').textContent='Ton écran ('+Math.round(screen.width*devicePixelRatio)+' × '+Math.round(screen.height*devicePixelRatio)+')';
+  await restore(saved?.S?saved:{S:DEF,demo:'Méduse'});
+  if(saved?.playing===false)playing=false;
   try{wall=AsciiWall($('cv'))}catch(e){say('Ton navigateur n’active pas WebGL, l’aperçu ne peut pas s’afficher.')}
-  build();if(wall)wall.play(playing);apply();
+  sync();build();if(wall)wall.play(playing);apply();
+  if(!local)return;
+  for(const k of['l-name','use','keep','lib'])$(k).hidden=false;
+  await attempt(async()=>{await list();if(!saved?.S&&lib.courant)await open(lib.courant)})();
+  setInterval(()=>list().catch(e=>tell(e.message)),30000);
 }
 window.claude?.hot?.snapshot?.(state);
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);

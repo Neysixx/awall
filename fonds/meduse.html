@@ -1,14 +1,14 @@
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fond ASCII</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#050a12}canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas id="c"></canvas><script>
 function AsciiWall(cv){
   const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
-  const FS=`precision highp float;
-uniform vec2 res,grid,cell,off;uniform float t,n,fx,amt,glow,fixe;uniform vec3 bg,tint;uniform sampler2D G,A;
+  const CELL=`precision highp float;
+uniform vec2 grid;uniform float t,fx,amt,fixe;uniform vec3 tint;uniform sampler2D G;
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 vec4 at(vec2 c){return texture2D(G,((fixe>.5?floor(c+.5):c)+.5)/grid);}
 void main(){
- vec2 p=(vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)-off)/cell,c=floor(p),f=fract(p),u=c;
+ vec2 c=floor(gl_FragCoord.xy),u=c;
  float gain=1.,plus=0.,white=0.,split=0.,k=grid.x/200.;
  if(fx<.5){
   u+=amt*k*vec2(sin(c.y*.24/k+t*1.3)*2.4+sin(c.y*.08/k-t*.7)*2.4,sin(c.x*.05/k+t)*1.3);
@@ -38,32 +38,40 @@ void main(){
  float L=clamp(s.a*gain+plus,0.,1.);
  col=mix(col,tint,clamp(plus*2.,0.,.8));col=col*mix(1.,clamp(gain,.35,1.6),.7);col=mix(col,vec3(1.),white);
  if(fixe>.5)L=s.a; /* ASCII collé : on garde ses lettres, seules les couleurs vivent */
- float g=floor(L*(n-1.)+.5);
- vec2 a=(vec2(mod(g,16.),floor(g/16.))+clamp(f,.01,.99))/16.;
- float ink=texture2D(A,a).r;
- gl_FragColor=vec4(mix(bg+col*L*glow*(fixe>.5?.12:.55),col,ink),1.);
+ gl_FragColor=vec4(col/1.5,L); /* col peut atteindre 1,42 */
 }`;
-  let gl,U,d,W=0,H=0,playing=true,last=0,clock=0,raf=0,tm=0,texG,texA;
-  const me={ms:0};
+  const DRAW=`precision highp float;
+uniform vec2 res,grid,cell,off;uniform float n,glow,fixe;uniform vec3 bg;uniform sampler2D C,A;
+void main(){
+ vec2 p=(vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)-off)/cell,c=floor(p);
+ vec4 s=texture2D(C,(c+.5)/grid);vec3 col=s.rgb*1.5;
+ float g=floor(s.a*(n-1.)+.5);
+ vec2 a=(vec2(mod(g,16.),floor(g/16.))+clamp(p-c,.01,.99))/16.;
+ gl_FragColor=vec4(mix(bg+col*s.a*glow*(fixe>.5?.12:.55),col,texture2D(A,a).r),1.);
+}`;
+  let gl,P,fbo,d,W=0,H=0,playing=true,last=0,clock=0,raf=0,tm=0;
+  const me={};
   const hex=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16)/255);
   function init(){
     gl=cv.getContext('webgl',{antialias:false,alpha:false,depth:false,powerPreference:'low-power'});
     if(!gl)throw Error('WebGL indisponible');
-    const pr=gl.createProgram();
-    [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]].forEach(([k,src])=>{const s=gl.createShader(k);gl.shaderSource(s,src);gl.compileShader(s);
+    P=[CELL,DRAW].map(fs=>{const pr=gl.createProgram();
+    [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]].forEach(([k,src])=>{const s=gl.createShader(k);gl.shaderSource(s,src);gl.compileShader(s);
       if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error(gl.getShaderInfoLog(s));gl.attachShader(pr,s)});
-    gl.linkProgram(pr);gl.useProgram(pr);
+    gl.bindAttribLocation(pr,0,'p');gl.linkProgram(pr);
+    const u={};['res','grid','cell','off','t','n','fx','amt','glow','fixe','bg','tint','G','A','C'].forEach(k=>u[k]=gl.getUniformLocation(pr,k));return{pr,u}});
     gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
-    const l=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
-    U={};['res','grid','cell','off','t','n','fx','amt','glow','fixe','bg','tint','G','A'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
     const tex=(u,f)=>{const x=gl.createTexture();gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,x);
       [[gl.TEXTURE_MIN_FILTER,f],[gl.TEXTURE_MAG_FILTER,f],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(a=>gl.texParameteri(gl.TEXTURE_2D,a[0],a[1]));return x};
-    texG=tex(0,gl.LINEAR);texA=tex(1,gl.LINEAR);gl.uniform1i(U.G,0);gl.uniform1i(U.A,1);W=0;
+    tex(0,gl.LINEAR);tex(1,gl.LINEAR);const anim=tex(2,gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,anim,0);W=0;
   }
   function size(){
     const r=Math.min(devicePixelRatio||1,2),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);
     if(!d||!w||!h||(w===W&&h===H))return;
-    W=cv.width=w;H=cv.height=h;gl.viewport(0,0,w,h);
+    W=cv.width=w;H=cv.height=h;const U=P[1].u;gl.useProgram(P[1].pr);
     const cw=Math.max(w/d.cols,h/(2*d.rows)),ch=cw*2;
     gl.uniform2f(U.res,w,h);gl.uniform2f(U.cell,cw,ch);gl.uniform2f(U.off,(w-cw*d.cols)/2,(h-ch*d.rows)/2);
     /* atlas dessiné à la taille réelle des cellules : lettres nettes, pas de mipmaps */
@@ -74,11 +82,15 @@ void main(){
     gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
   }
   function params(){
-    gl.uniform2f(U.grid,d.cols,d.rows);gl.uniform1f(U.n,[...d.chars].length);gl.uniform1f(U.fx,d.fx);gl.uniform1f(U.amt,d.amt);gl.uniform1f(U.glow,d.glow);gl.uniform1f(U.fixe,d.fixe?1:0);
-    gl.uniform3fv(U.bg,hex(d.bg));gl.uniform3fv(U.tint,d.tint);
+    for(const{pr,u:U}of P){gl.useProgram(pr);gl.uniform1i(U.G,0);gl.uniform1i(U.A,1);gl.uniform1i(U.C,2);
+      gl.uniform2f(U.grid,d.cols,d.rows);gl.uniform1f(U.n,[...d.chars].length);gl.uniform1f(U.fx,d.fx);gl.uniform1f(U.amt,d.amt);gl.uniform1f(U.glow,d.glow);gl.uniform1f(U.fixe,d.fixe?1:0);
+      gl.uniform3fv(U.bg,hex(d.bg));gl.uniform3fv(U.tint,d.tint)}
   }
-  function upload(){gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,d.cols,d.rows,0,gl.RGBA,gl.UNSIGNED_BYTE,d.data)}
-  function draw(){if(!d||gl.isContextLost())return;const a=performance.now();size();gl.uniform1f(U.t,clock);gl.drawArrays(gl.TRIANGLES,0,3);me.ms+=(performance.now()-a-me.ms)*.05}
+  function upload(){gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,d.cols,d.rows,0,gl.RGBA,gl.UNSIGNED_BYTE,d.data);gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,d.cols,d.rows,0,gl.RGBA,gl.UNSIGNED_BYTE,null)}
+  function draw(){if(!d||gl.isContextLost())return;size();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,d.cols,d.rows);gl.useProgram(P[0].pr);gl.uniform1f(P[0].u.t,clock);gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(P[1].pr);gl.drawArrays(gl.TRIANGLES,0,3);
+    }
   function loop(now){raf=0;const dt=Math.min(.25,(now-last)/1000);last=now;clock=(clock+dt*d.spd)%7200;draw();next()}
   /* setTimeout entre deux images : le CPU dort vraiment au lieu de tourner à 60 Hz */
   function next(){clearTimeout(tm);if(raf)cancelAnimationFrame(raf);raf=0;if(!playing||!d||document.hidden)return;tm=setTimeout(()=>{raf=requestAnimationFrame(loop)},Math.max(0,1000/d.fps-10))}
