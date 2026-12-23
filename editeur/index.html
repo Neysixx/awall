@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Fond d'écran ASCII animé</title>
+<meta name="claude:search" content="Atelier pour transformer une image ou un texte ASCII en fond d'écran animé fait de caractères colorés. On dépose une image, on règle les caractères, les couleurs et le mouvement (vagues, pluie, glitch), puis on télécharge un fichier HTML autonome. Page sombre avec grand aperçu en direct. Aussi appelé : live wallpaper ASCII, convertisseur image vers ASCII, ASCII art generator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#06262b;--deep:#031a1e;--field:#0d3a40;--line:#2b5f65;--ink:#ecf4ef;--soft:#a9c8c6;--hot:#ff7a5c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"IBM Plex Mono",ui-monospace,monospace;font-weight:600;line-height:1.1;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select,textarea,input[type=text]{min-height:44px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px 14px}
+button{cursor:pointer}button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+.main{background:var(--hot);border-color:var(--hot);color:#2a0a02;font-weight:600}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline}
+h1{font-size:clamp(22px,3.4vw,34px)}header p{margin:0;color:var(--soft)}
+#stage{position:sticky;top:0;z-index:2;background:var(--deep);display:flex;justify-content:center;align-items:center}
+#cv{display:block;aspect-ratio:var(--ar,16/9);width:min(100%,calc(62vh*var(--arn,1.778)))}
+#stage:fullscreen #cv{width:100vw;height:100vh;aspect-ratio:auto}
+#stage.drop{outline:4px dashed var(--hot);outline-offset:-8px}
+.over{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}.over button{background:#031a1ed9}
+@media(max-width:700px){#cv{width:min(100%,calc(42vh*var(--arn,1.778)))}.over{right:8px;bottom:8px}.over button{padding:6px 10px;font-size:14px}}
+</style>
+<header><h1>Fond d'écran ASCII animé</h1><p>Dépose une image, elle devient du texte qui bouge.</p></header>
+<div id="stage"><canvas id="cv" role="img" aria-label="Aperçu du fond d'écran ASCII animé"></canvas>
+<div class="over"><button id="play" type="button">Pause</button><button id="full" type="button">Plein écran</button></div></div>
+
+<style>
+main{padding:24px max(4vw,16px) 36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:32px 40px;max-width:1320px;margin:auto}
+section{display:grid;gap:14px;align-content:start}h2{font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+label{display:grid;gap:4px}label>span{display:flex;justify-content:space-between;gap:12px}output{color:var(--soft);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:32px;accent-color:var(--hot);margin:0}
+input[type=color]{width:100%;height:44px;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:4px}
+select{width:100%}
+textarea{width:100%;height:130px;font:13px/1.15 "DejaVu Sans Mono",ui-monospace,monospace;white-space:pre;overflow:auto}
+.note{margin:0;color:var(--soft);font-size:14px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+</style>
+<main>
+<section><h2>Ton image</h2>
+<div class="row"><button class="main" id="pick" type="button">Choisir une image</button><input id="file" type="file" accept="image/*" hidden></div>
+<p class="note" id="msg" role="status">Tu peux aussi la glisser sur l'aperçu ou la coller.</p>
+<div><p class="note" style="margin-bottom:8px">Exemples dessinés pour tester</p><div class="row" id="demos"></div></div>
+<label><span>Ou colle un ASCII déjà fait</span><textarea id="txt" spellcheck="false" placeholder="Colle ton texte ici"></textarea></label>
+</section>
+<section><h2>Caractères et couleurs</h2>
+<label><span>Finesse <output id="o-cols"></output></span><input type="range" id="cols" min="60" max="640" step="4"></label>
+<label><span>Jeu de caractères</span><select id="set"></select></label>
+<label id="own" hidden><span>Tes caractères</span><input type="text" id="custom" maxlength="120"></label>
+<label><span>Couleurs</span><select id="pal"></select></label>
+<label><span>Contraste <output id="o-con"></output></span><input type="range" id="con" min="50" max="200"></label>
+<label><span>Luminosité <output id="o-lum"></output></span><input type="range" id="lum" min="50" max="200"></label>
+<label><span>Lueur derrière les lettres <output id="o-glow"></output></span><input type="range" id="glow" min="0" max="100"></label>
+<div class="two"><label><span>Fond</span><input type="color" id="bg"></label>
+<label><span>Tons</span><button type="button" id="inv" aria-pressed="false">Inverser</button></label></div>
+</section>
+<section><h2>Mouvement</h2>
+<div class="row" id="fx"></div>
+<label><span>Force <output id="o-amt"></output></span><input type="range" id="amt" min="0" max="100"></label>
+<label><span>Vitesse <output id="o-spd"></output></span><input type="range" id="spd" min="10" max="300" step="5"></label>
+<label><span>Images par seconde <output id="o-fps"></output></span><input type="range" id="fps" min="4" max="60"></label>
+<label><span>Format d'écran</span><select id="ratio"><option value="1.7778">16:9</option><option value="1.6">16:10</option><option value="2.3333">21:9</option><option value="3.5556">32:9</option><option value="0.5625">9:16, téléphone</option></select></label>
+<button type="button" id="reset">Remettre les réglages de départ</button>
+</section>
+</main>
+
+<style>
+footer{background:var(--deep);padding:28px max(4vw,16px) 40px}.in{max-width:1240px;margin:auto;display:grid;gap:22px}
+dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px}dd{margin:0;font:600 clamp(24px,3.4vw,38px)/1.1 "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}dt{color:var(--soft)}dl div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+</style>
+<footer><div class="in"><h2>Ton fond d'écran, en un seul fichier</h2>
+<dl><div><dt>poids du fichier complet</dt><dd id="s-size">…</dd></div><div><dt>caractères à l'écran</dt><dd id="s-grid">…</dd></div><div><dt>calcul CPU de la page par image, GPU non compris</dt><dd id="s-ms">…</dd></div></dl>
+<div class="row"><button class="main" id="save" type="button" hidden>Télécharger le fond (.html)</button><button id="copy" type="button">Copier l'ASCII en texte</button></div>
+<p class="note" id="out" role="status">Le fichier contient l'image en caractères et son moteur. Il fonctionne sans connexion et se met en pause quand il n'est pas visible.</p>
+</div></footer>
+
+<script>
+/* Moteur : autonome, recopié tel quel dans le fichier exporté.
+   La grille (1 texel par caractère : rgb = couleur, a = rang du glyphe) est envoyée une fois ;
+   ensuite chaque image ne coûte qu'un uniform de temps et un triangle. */
+function AsciiWall(cv){
+  const VS='attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
+  const FS=`precision highp float;
+uniform vec2 res,grid,cell,off;uniform float t,n,fx,amt,glow,fixe;uniform vec3 bg,tint;uniform sampler2D G,A;
+float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+vec4 at(vec2 c){return texture2D(G,((fixe>.5?floor(c+.5):c)+.5)/grid);}
+void main(){
+ vec2 p=(vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)-off)/cell,c=floor(p),f=fract(p),u=c;
+ float gain=1.,plus=0.,white=0.,split=0.,k=grid.x/200.;
+ if(fx<.5){
+  u+=amt*k*vec2(sin(c.y*.24/k+t*1.3)*2.4+sin(c.y*.08/k-t*.7)*2.4,sin(c.x*.05/k+t)*1.3);
+  gain=1.+.45*amt*sin(c.x*.07/k+c.y*.16/k-t*2.);
+ }else if(fx<1.5){
+  vec2 q=c*vec2(1.,2.)/k;
+  u+=amt*k*8.*vec2(ns(q*.045+vec2(t*.35,-t*.2))-.5,(ns(q*.045+vec2(40.-t*.25,t*.3))-.5)*.5);
+  gain=1.+1.7*amt*(ns(q*.07-vec2(t*.5,t*.15))-.5);
+ }else if(fx<2.5){
+  float r=h(vec2(c.x,7.)),d=fract(t*(.08+.2*r)+r*9.-c.y/grid.y*(.5+.6*r)),q=(1.-d)*(1.-d);
+  gain=mix(1.,.28+1.5*q,amt);plus=amt*.42*q*q*step(.35,h(vec2(c.x,3.)));
+  plus+=amt*.16*q*(h(c+floor(t*5.))-.5);white=amt*smoothstep(.03,0.,d);
+ }else if(fx<3.5){
+  float o=h(c),e=t*(.5+o)+o*20.,r=h(c+floor(e)*3.7),s=sin(fract(e)*3.14159);
+  float on=step(1.-.35*amt,r);gain=1.+on*s*.9-amt*.12;plus=on*s*.08;white=on*s*.35;
+ }else if(fx<4.5){
+  float s=fract((c.x+c.y*1.4)/(grid.x+grid.y*1.4)-t*.13),b=exp(-pow((s-.5)*8.,2.));
+  gain=1.-.5*amt+b*1.3*amt;white=b*.3*amt;
+ }else{
+  float ti=floor(t*6.),b=floor(c.y/3.),r=h(vec2(b,ti));
+  float on=step(1.-.22*amt,r)*step(.35,h(vec2(ti,2.)));
+  u.x+=on*(h(vec2(b,ti+9.))-.5)*36.*k;split=amt*(1.+on*4.)*k;
+  gain=1.+.2*amt*(h(vec2(c.y,ti))-.5);
+ }
+ vec4 s=at(u);vec3 col=s.rgb;
+ if(split>0.){col.r=at(u+vec2(split,0.)).r;col.b=at(u-vec2(split,0.)).b;}
+ float L=clamp(s.a*gain+plus,0.,1.);
+ col=mix(col,tint,clamp(plus*2.,0.,.8));col=col*mix(1.,clamp(gain,.35,1.6),.7);col=mix(col,vec3(1.),white);
+ if(fixe>.5)L=s.a; /* ASCII collé : on garde ses lettres, seules les couleurs vivent */
+ float g=floor(L*(n-1.)+.5);
+ vec2 a=(vec2(mod(g,16.),floor(g/16.))+clamp(f,.01,.99))/16.;
+ float ink=texture2D(A,a).r;
+ gl_FragColor=vec4(mix(bg+col*L*glow*(fixe>.5?.12:.55),col,ink),1.);
+}`;
+  let gl,U,d,W=0,H=0,playing=true,last=0,clock=0,raf=0,tm=0,texG,texA;
+  const me={ms:0};
+  const hex=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16)/255);
+  function init(){
+    gl=cv.getContext('webgl',{antialias:false,alpha:false,depth:false,powerPreference:'low-power'});
+    if(!gl)throw Error('WebGL indisponible');
+    const pr=gl.createProgram();
+    [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]].forEach(([k,src])=>{const s=gl.createShader(k);gl.shaderSource(s,src);gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)&&!gl.isContextLost())throw Error(gl.getShaderInfoLog(s));gl.attachShader(pr,s)});
+    gl.linkProgram(pr);gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+    const l=gl.getAttribLocation(pr,'p');gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);
+    U={};['res','grid','cell','off','t','n','fx','amt','glow','fixe','bg','tint','G','A'].forEach(k=>U[k]=gl.getUniformLocation(pr,k));
+    const tex=(u,f)=>{const x=gl.createTexture();gl.activeTexture(gl.TEXTURE0+u);gl.bindTexture(gl.TEXTURE_2D,x);
+      [[gl.TEXTURE_MIN_FILTER,f],[gl.TEXTURE_MAG_FILTER,f],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(a=>gl.texParameteri(gl.TEXTURE_2D,a[0],a[1]));return x};
+    texG=tex(0,gl.LINEAR);texA=tex(1,gl.LINEAR);gl.uniform1i(U.G,0);gl.uniform1i(U.A,1);W=0;
+  }
+  function size(){
+    const r=Math.min(devicePixelRatio||1,2),w=Math.round(cv.clientWidth*r),h=Math.round(cv.clientHeight*r);
+    if(!d||!w||!h||(w===W&&h===H))return;
+    W=cv.width=w;H=cv.height=h;gl.viewport(0,0,w,h);
+    const cw=Math.max(w/d.cols,h/(2*d.rows)),ch=cw*2;
+    gl.uniform2f(U.res,w,h);gl.uniform2f(U.cell,cw,ch);gl.uniform2f(U.off,(w-cw*d.cols)/2,(h-ch*d.rows)/2);
+    /* atlas dessiné à la taille réelle des cellules : lettres nettes, pas de mipmaps */
+    const aw=Math.max(2,Math.ceil(cw)),ah=aw*2,c=document.createElement('canvas'),x=c.getContext('2d');c.width=aw*16;c.height=ah*16;
+    x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font='bold '+aw/.602+'px "DejaVu Sans Mono","Liberation Mono",Menlo,Consolas,monospace';
+    [...d.chars].forEach((g,i)=>{const X=i%16*aw,Y=(i>>4)*ah;x.save();x.beginPath();x.rect(X,Y,aw,ah);x.clip();
+      const q='░▒▓█'.indexOf(g);if(q>=0){x.globalAlpha=(q+1)/4;x.fillRect(X,Y,aw,ah)}else x.fillText(g,X+aw/2,Y+ah/2);x.restore()});
+    gl.activeTexture(gl.TEXTURE1);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+  }
+  function params(){
+    gl.uniform2f(U.grid,d.cols,d.rows);gl.uniform1f(U.n,[...d.chars].length);gl.uniform1f(U.fx,d.fx);gl.uniform1f(U.amt,d.amt);gl.uniform1f(U.glow,d.glow);gl.uniform1f(U.fixe,d.fixe?1:0);
+    gl.uniform3fv(U.bg,hex(d.bg));gl.uniform3fv(U.tint,d.tint);
+  }
+  function upload(){gl.activeTexture(gl.TEXTURE0);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,d.cols,d.rows,0,gl.RGBA,gl.UNSIGNED_BYTE,d.data)}
+  function draw(){if(!d||gl.isContextLost())return;const a=performance.now();size();gl.uniform1f(U.t,clock);gl.drawArrays(gl.TRIANGLES,0,3);me.ms+=(performance.now()-a-me.ms)*.05}
+  function loop(now){raf=0;const dt=Math.min(.25,(now-last)/1000);last=now;clock=(clock+dt*d.spd)%7200;draw();next()}
+  /* setTimeout entre deux images : le CPU dort vraiment au lieu de tourner à 60 Hz */
+  function next(){clearTimeout(tm);if(raf)cancelAnimationFrame(raf);raf=0;if(!playing||!d||document.hidden)return;tm=setTimeout(()=>{raf=requestAnimationFrame(loop)},Math.max(0,1000/d.fps-10))}
+  me.set=v=>{d=v;W=0;upload();params();draw();next();return me};
+  me.play=v=>{playing=v;last=performance.now();next()};
+  me.redraw=()=>draw();
+  document.addEventListener('visibilitychange',()=>{last=performance.now();next()});
+  new ResizeObserver(()=>draw()).observe(cv);
+  cv.addEventListener('webglcontextlost',e=>e.preventDefault());
+  cv.addEventListener('webglcontextrestored',()=>{init();if(d)me.set(d)});
+  init();return me;
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const SETS={Classique:' .:-=+*#%@',Détaillé:" .'`^,:;Il!i~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",Blocs:' ░▒▓█',Binaire:' 01',Lettres:' iltcjrsvzaoneudpqbgkhmwASDRBMW',Points:' ·:∴•●','Les miens':''};
+const PALS={'Celles de l’image':null,Crépuscule:['#5b3b8c','#ff6b6b','#ffe3a3'],Glacier:['#1f5f8b','#5cc8d7','#f2ffff'],Braise:['#7a1f12','#ff7a2e','#fff0b8'],Phosphore:['#0b5a34','#3ddc84','#dcffe6'],Blanc:['#6d7680','#c3cad0','#ffffff']};
+const FX=['Vagues','Courant','Pluie','Étincelles','Balayage','Glitch'];
+const DEF={cols:200,set:'Classique',custom:' .oO@',pal:'Celles de l’image',con:115,lum:110,glow:45,bg:'#050a12',inv:false,fx:1,amt:60,spd:100,fps:15,ratio:'1.7778'};
+const DEMOS={Côte:0,Planète:1,Méduse:2};
+let S={...DEF},text='',demo='Méduse',src=null,photo='',grid=null,D=null,playing=!matchMedia('(prefers-reduced-motion:reduce)').matches,wall=null;
+
+$('set').innerHTML=Object.keys(SETS).map(k=>`<option>${k}</option>`).join('');
+$('pal').innerHTML=Object.keys(PALS).map(k=>`<option>${k}</option>`).join('');
+$('fx').innerHTML=FX.map((k,i)=>`<button type="button" data-i="${i}">${k}</button>`).join('');
+$('demos').innerHTML=Object.keys(DEMOS).map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('');
+
+function sample(kind){
+  const c=document.createElement('canvas'),x=c.getContext('2d'),w=c.width=1120,h=c.height=630;
+  let s=7;const R=()=>(s=s*16807%2147483647)/2147483647;
+  const lin=(y0,y1,...a)=>{const g=x.createLinearGradient(0,y0,0,y1);a.forEach((q,i)=>g.addColorStop(i/(a.length-1),q));return g};
+  const rad=(X,Y,r0,r1,...a)=>{const g=x.createRadialGradient(X,Y,r0,X,Y,r1);a.forEach((q,i)=>g.addColorStop(i/(a.length-1),q));return g};
+  const stars=(n,H)=>{for(let i=0;i<n;i++){x.fillStyle=`rgba(255,255,255,${.4+R()*.6})`;x.beginPath();x.arc(R()*w,R()*H,1+R()*2.6,0,7);x.fill()}};
+  if(kind===0){
+    x.fillStyle=lin(0,390,'#101a4a','#5a2f86','#e8586a','#ffc46b');x.fillRect(0,0,w,390);stars(50,150);
+    x.fillStyle=rad(720,350,10,330,'rgba(255,240,180,.95)','rgba(255,150,90,.35)','rgba(255,120,90,0)');x.fillRect(0,0,w,390);
+    x.fillStyle='#fff6cf';x.beginPath();x.arc(720,335,66,0,7);x.fill();
+    [['#6a3570',300,70,.006],['#3a2358',345,50,.011]].forEach(([k,y,a,f],j)=>{x.fillStyle=k;x.beginPath();x.moveTo(0,390);for(let i=0;i<=w;i+=8)x.lineTo(i,y+j*8-Math.abs(Math.sin(i*f+j*2))*a*(1-.75*Math.exp(-(((i-720)/170)**2)))-Math.sin(i*.05)*6);x.lineTo(w,390);x.fill()});
+    x.fillStyle=lin(390,630,'#c4566f','#43347f','#0c1c48');x.fillRect(0,390,w,240);
+    for(let i=0;i<170;i++){const y=394+R()*230,k=(y-390)/240,q=(R()-.5)*(130+k*260);x.fillStyle=`rgba(255,${190+R()*50|0},130,${.8-k*.5})`;x.fillRect(720+q-25,y,30+R()*70,2+k*5)}
+    for(let i=0;i<120;i++){const y=400+R()*225;x.fillStyle='rgba(120,150,235,.45)';x.fillRect(R()*w,y,30+R()*90,2+(y-390)/60)}
+    x.fillStyle='#120d26';x.beginPath();x.moveTo(0,630);x.lineTo(0,430);x.quadraticCurveTo(120,420,190,480);x.quadraticCurveTo(270,560,400,630);x.fill();
+    x.fillStyle='#e9e2f5';x.fillRect(96,300,34,132);x.fillStyle='#e0405a';x.fillRect(96,330,34,24);x.fillRect(96,380,34,24);x.fillStyle='#fff3b0';x.fillRect(98,276,30,24);x.fillStyle='#e0405a';x.beginPath();x.moveTo(92,276);x.lineTo(113,250);x.lineTo(134,276);x.fill();
+    x.fillStyle='rgba(255,243,176,.3)';x.beginPath();x.moveTo(128,284);x.lineTo(620,170);x.lineTo(620,262);x.lineTo(128,294);x.fill();
+  }else if(kind===1){
+    x.fillStyle='#04060f';x.fillRect(0,0,w,h);x.fillStyle=rad(260,520,10,560,'rgba(90,40,130,.55)','rgba(20,40,110,.3)','rgba(0,0,0,0)');x.fillRect(0,0,w,h);stars(260,h);
+    const ring=(a,b)=>{[[330,'#d9a86c',16],[295,'#f4dcae',22],[255,'#a8748c',12]].forEach(([r,k,l])=>{x.strokeStyle=k;x.lineWidth=l;x.beginPath();x.ellipse(600,310,r,r*.24,-.3,a,b);x.stroke()})};
+    ring(Math.PI,2*Math.PI);
+    x.save();x.beginPath();x.arc(600,310,190,0,7);x.clip();x.translate(600,310);x.rotate(-.3);
+    ['#f7c98b','#e58f5e','#f5b877','#c9605a','#efa66d','#8e3f63','#d9785c','#6c3160'].forEach((k,i)=>{x.fillStyle=k;x.fillRect(-220,-200+i*50,440,51)});
+    x.fillStyle='#ffe2b8';x.beginPath();x.ellipse(-60,30,44,18,0,0,7);x.fill();x.restore();
+    x.fillStyle=rad(520,220,40,300,'rgba(255,255,255,.3)','rgba(20,5,40,.15)','rgba(3,4,15,.97)');x.beginPath();x.arc(600,310,191,0,7);x.fill();
+    ring(0,Math.PI);x.fillStyle=rad(958,132,2,42,'#e9f3ff','#6f95c9','#13233f');x.beginPath();x.arc(970,140,36,0,7);x.fill();
+  }else{
+    x.fillStyle=lin(0,h,'#0b5a86','#0a2c60','#040a24');x.fillRect(0,0,w,h);
+    for(let i=0;i<6;i++){x.fillStyle='rgba(140,220,255,.09)';x.beginPath();const a=120+i*170;x.moveTo(a,0);x.lineTo(a+70,0);x.lineTo(a-90,h);x.lineTo(a-260,h);x.fill()}
+    const jelly=(X,Y,r,a,b)=>{x.lineCap='round';for(let i=0;i<11;i++){const q=(i-5)/5;x.strokeStyle=i%2?a:b;x.lineWidth=r*.045;x.globalAlpha=.85;x.beginPath();x.moveTo(X+q*r*.8,Y);for(let j=1;j<26;j++)x.lineTo(X+q*r*(.8-j*.008)+Math.sin(j*.45+i*1.3)*r*.12,Y+j*r*(.075+.02*Math.sin(i*2)));x.stroke()}
+      x.globalAlpha=1;x.lineWidth=r*.15;for(let i=0;i<3;i++){x.strokeStyle=b;x.beginPath();for(let j=0;j<18;j++)x.lineTo(X+(i-1)*r*.25+Math.sin(j*.7+i)*r*.13,Y+j*r*.07);x.stroke()}
+      x.fillStyle=rad(X-r*.25,Y-r*.6,r*.05,r*1.3,'#fff',b,a);x.beginPath();x.moveTo(X-r,Y);x.bezierCurveTo(X-r*1.05,Y-r*1.35,X+r*1.05,Y-r*1.35,X+r,Y);for(let i=0;i<6;i++)x.quadraticCurveTo(X+r-(i+.5)*r/3,Y+r*.2,X+r-(i+1)*r/3,Y);x.fill()};
+    jelly(890,190,72,'#3f6fd8','#9be0ff');jelly(210,400,52,'#7a4fd0','#e2b0ff');jelly(540,270,175,'#e0508f','#ffb3d1');
+    for(let i=0;i<60;i++){x.fillStyle=`rgba(190,240,255,${R()*.7})`;x.beginPath();x.arc(R()*w,R()*h,1.5+R()*3,0,7);x.fill()}
+  }
+  return c;
+}
+
+/* Range les caractères du plus clair au plus dense en mesurant leur encre */
+const inkCache={};
+function rank(chars){
+  const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});c.width=20;c.height=40;x.font='bold 33px "DejaVu Sans Mono","Liberation Mono",Menlo,Consolas,monospace';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';
+  const ink=g=>{if(g in inkCache)return inkCache[g];const q='░▒▓█'.indexOf(g);if(q>=0)return inkCache[g]=(q+1)/4;x.clearRect(0,0,20,40);x.fillText(g,10,20);const p=x.getImageData(0,0,20,40).data;let s=0;for(let i=3;i<p.length;i+=4)s+=p[i];return inkCache[g]=s/204000};
+  return [...new Set([' ',...chars])].slice(0,250).sort((a,b)=>ink(a)-ink(b));
+}
+const rgb=s=>[1,3,5].map(i=>parseInt(s.substr(i,2),16));
+function ramp(p,v){const a=rgb(p[v<.5?0:1]),b=rgb(p[v<.5?1:2]),k=v<.5?v*2:v*2-1;return a.map((q,i)=>q+(b[i]-q)*k)}
+
+function build(){
+  const ar=+S.ratio;let cols=S.cols,lines=null;
+  if(text.trim()){
+    lines=text.replace(/\x1b\[[0-9;]*m/g,'').replace(/\t/g,'    ').split(/\r?\n/).slice(0,400).map(l=>[...l].slice(0,600));
+    while(lines.length&&!lines[0].join('').trim())lines.shift();while(lines.length&&!lines[lines.length-1].join('').trim())lines.pop();
+    const w=Math.max(...lines.map(l=>l.length));
+    cols=Math.ceil(Math.max(w*1.08,lines.length*2*ar*1.08,24));
+  }
+  const rows=Math.max(2,Math.round(cols/ar/2)),data=new Uint8Array(cols*rows*4),N=cols*rows;
+  let chars,L=new Float32Array(N),C=null;
+  if(lines){
+    chars=rank(lines.flat());const idx=new Map(chars.map((g,i)=>[g,i])),w=Math.max(...lines.map(l=>l.length)),ox=(cols-w)>>1,oy=Math.max(0,(rows-lines.length)>>1);
+    lines.forEach((l,y)=>l.forEach((g,x)=>{const X=x+ox,Y=y+oy;if(X<cols&&Y<rows)L[Y*cols+X]=(idx.get(g)||0)/(chars.length-1||1)}));
+  }else{
+    chars=rank(S.set==='Les miens'?S.custom:SETS[S.set]);
+    const q=4,c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true});c.width=cols*q;c.height=rows*q;x.imageSmoothingQuality='high';
+    const k=Math.max(ar/src.width,1/src.height),w=src.width*k/ar*c.width,h=src.height*k*c.height;
+    x.drawImage(src,(c.width-w)/2,(c.height-h)/2,w,h);
+    const p=x.getImageData(0,0,c.width,c.height).data;C=new Float32Array(N*3);
+    for(let y=0;y<c.height;y++)for(let X=0;X<c.width;X++){const i=(y*c.width+X)*4,o=((y>>2)*cols+(X>>2))*3;C[o]+=p[i]/16;C[o+1]+=p[i+1]/16;C[o+2]+=p[i+2]/16}
+    const raw=new Float32Array(N);for(let i=0;i<N;i++)raw[i]=(C[i*3]*.3+C[i*3+1]*.59+C[i*3+2]*.11)/255;
+    const so=raw.slice().sort(),lo=so[N*.02|0],hi=Math.max(so[N*.985|0],lo+.05);
+    for(let y=0;y<rows;y++)for(let X=0;X<cols;X++){
+      const i=y*cols+X;let s=0,m=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const u=X+a,v=y+b;if(u>=0&&v>=0&&u<cols&&v<rows){s+=raw[v*cols+u];m++}}
+      let v=(raw[i]+.7*(raw[i]-s/m)-lo)/(hi-lo);if(S.inv)v=1-v;
+      v=(v-.5)*S.con/100+.5;L[i]=Math.pow(Math.min(1,Math.max(0,v)),100/S.lum);
+    }
+  }
+  let pal=PALS[S.pal];if(lines&&!pal)pal=PALS.Crépuscule;
+  const T=[0,0,0];let tw=0;
+  for(let i=0;i<N;i++){
+    const v=L[i];let r;
+    if(pal)r=lines?ramp(pal,Math.floor(i/cols)/rows):ramp(pal,v);
+    else{const a=C[i*3],b=C[i*3+1],c=C[i*3+2],m=Math.max(a,b,c,1),g=(a+b+c)/3,t=255*(.38+.62*Math.max(v,m/255*.8));
+      r=[a,b,c].map(q=>Math.max(0,(g+(q-g)*1.25))/m*t)}
+    for(let j=0;j<3;j++){r[j]=Math.min(255,Math.max(0,r[j]));data[i*4+j]=r[j];T[j]+=r[j]*v}
+    tw+=v;data[i*4+3]=Math.round(v*255);
+  }
+  const mx=Math.max(...T,1);
+  grid={fixe:!!lines,cols,rows,chars:chars.join(''),data,tint:tw?T.map(q=>+(q/mx).toFixed(3)):[1,1,1]};
+}
+function apply(){
+  D={...grid,fx:S.fx,amt:S.amt/100,glow:S.glow/100,bg:S.bg,spd:S.spd/100,fps:S.fps};
+  if(wall)wall.set(D);
+  $('s-grid').textContent=(grid.cols*grid.rows).toLocaleString('fr-FR');
+  $('s-size').textContent=Math.max(1,Math.round(new Blob([html()]).size/1000))+' Ko';
+}
+function html(){
+  let b='';const a=D.data;for(let i=0;i<a.length;i+=8192)b+=String.fromCharCode(...a.subarray(i,i+8192));
+  const j=JSON.stringify({...D,data:btoa(b)}).replace(/</g,'\\u003c');
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Fond ASCII</title><style>html,body{margin:0;height:100%;overflow:hidden;background:'+D.bg+'}canvas{display:block;width:100vw;height:100vh}</style></head><body><canvas id="c"></canvas><script>\n'
+    +AsciiWall.toString()+'\nconst D='+j+';\nD.data=Uint8Array.from(atob(D.data),c=>c.charCodeAt(0));\nAsciiWall(document.getElementById("c")).set(D);\n<\/script></body></html>';
+}
+
+const UNIT={cols:' colonnes',con:' %',lum:' %',glow:' %',amt:' %',spd:' %',fps:''};
+function sync(){
+  for(const k in DEF)if($(k)&&'value'in $(k)&&k!=='inv'&&k!=='fx')$(k).value=S[k];
+  for(const k in UNIT)$('o-'+k).textContent=S[k]+UNIT[k];
+  $('own').hidden=S.set!=='Les miens';$('inv').setAttribute('aria-pressed',S.inv);
+  const isT=!!text.trim();for(const k of['cols','set','con','lum','inv'])$(k).disabled=isT;
+  document.querySelectorAll('#fx button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.i===S.fx));
+  document.querySelectorAll('#demos button').forEach(b=>b.setAttribute('aria-pressed',!isT&&b.dataset.k===demo));
+  $('play').textContent=playing?'Pause':'Lecture';
+  $('stage').style.setProperty('--ar',S.ratio);$('stage').style.setProperty('--arn',S.ratio);
+}
+const state=()=>({S,text,demo,photo,playing});
+let st=0;
+function save(){clearTimeout(st);st=setTimeout(()=>{try{localStorage.setItem('ascii-wall',JSON.stringify(state()))}catch(e){}},400)}
+let q=0,need=false;
+function refresh(full){need=need||full;sync();save();if(!q)q=requestAnimationFrame(()=>{q=0;if(need)build();need=false;apply()})}
+function say(t){$('msg').textContent=t}
+function useImage(im){
+  const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*k|0);c.height=Math.max(1,im.height*k|0);
+  const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);src=c;
+}
+function load(file){
+  if(!file)return;const url=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{useImage(im);URL.revokeObjectURL(url);photo=src.toDataURL('image/jpeg',.85);demo='';text='';$('txt').value='';say('Image convertie. Elle reste dans ton navigateur.');refresh(true)};
+  im.onerror=()=>{URL.revokeObjectURL(url);say('Ce fichier ne s’ouvre pas comme une image. Essaie en JPG ou PNG.')};im.src=url;
+}
+
+for(const k of['cols','con','lum','glow','amt','spd','fps'])$(k).addEventListener('input',e=>{S[k]=+e.target.value;refresh(['cols','con','lum'].includes(k))});
+for(const k of['set','pal','ratio','custom','bg'])$(k).addEventListener('input',e=>{S[k]=e.target.value;refresh(k!=='bg')});
+$('inv').onclick=()=>{S.inv=!S.inv;refresh(true)};
+$('fx').onclick=e=>{const b=e.target.closest('button');if(b){S.fx=+b.dataset.i;refresh()}};
+$('demos').onclick=e=>{const b=e.target.closest('button');if(b){demo=b.dataset.k;photo='';text='';$('txt').value='';src=sample(DEMOS[demo]);refresh(true)}};
+$('txt').addEventListener('input',e=>{text=e.target.value;refresh(true)});
+$('reset').onclick=()=>{S={...DEF};refresh(true)};
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=e=>{load(e.target.files[0]);e.target.value=''};
+$('play').onclick=()=>{playing=!playing;if(wall)wall.play(playing);sync();save()};
+$('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen?.();if(p)p.catch(()=>say('Le plein écran est bloqué ici.'));else if(!$('stage').requestFullscreen)say('Ce navigateur ne propose pas le plein écran.')};
+addEventListener('dragover',e=>{e.preventDefault();$('stage').classList.add('drop')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('stage').classList.remove('drop')});
+addEventListener('drop',e=>{e.preventDefault();$('stage').classList.remove('drop');load(e.dataTransfer.files[0])});
+addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();load(f)}});
+$('copy').onclick=async()=>{
+  const g=[...D.chars],o=[];for(let y=0;y<D.rows;y++){let l='';for(let x=0;x<D.cols;x++)l+=g[Math.round(D.data[(y*D.cols+x)*4+3]/255*(g.length-1))];o.push(l.trimEnd())}
+  try{await navigator.clipboard.writeText(o.join('\n'));$('out').textContent='ASCII copié, sans les couleurs.'}catch(e){$('out').textContent='La copie a été refusée par le navigateur.'}
+};
+let dl=null;
+$('save').onclick=async()=>{try{await dl.save({filename:'fond-ascii.html',data:new Blob([html()],{type:'text/html'})});$('out').textContent='Fichier prêt. Ouvre-le dans un navigateur et passe en plein écran pour le voir en vrai.'}catch(e){$('out').textContent='Le téléchargement n’a pas abouti. Tu peux réessayer.'}};
+window.claude?.use?.('downloads').then(d=>{dl=d;$('save').hidden=!d}).catch(()=>{});
+setInterval(()=>{if(wall&&playing&&!document.hidden)$('s-ms').textContent=wall.ms.toLocaleString('fr-FR',{maximumFractionDigits:2,minimumFractionDigits:2})+' ms'},1000);
+
+async function start(saved){
+  try{if(!saved?.S)saved=JSON.parse(localStorage.getItem('ascii-wall')||'null')}catch(e){}
+  if(saved?.S){S={...DEF,...saved.S};text=saved.text||'';demo=saved.demo||'';photo=saved.photo||'';if('playing'in saved&&!saved.playing)playing=false}
+  if(!(S.set in SETS))S.set=DEF.set;if(!(S.pal in PALS))S.pal=DEF.pal;
+  $('txt').value=text;
+  if(photo)await new Promise(r=>{const im=new Image();im.onload=()=>{useImage(im);r()};im.onerror=()=>{photo='';r()};im.src=photo});
+  if(!src){if(!(demo in DEMOS))demo='Méduse';src=sample(DEMOS[demo])}
+  sync();
+  try{wall=AsciiWall($('cv'))}catch(e){say('Ton navigateur n’active pas WebGL, l’aperçu ne peut pas s’afficher.')}
+  build();if(wall)wall.play(playing);apply();
+}
+window.claude?.hot?.snapshot?.(state);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
+}
+</script>
+</body></html>
