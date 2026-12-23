@@ -1,0 +1,11 @@
+{
+  "uuid": "awall@neysixx.github.io",
+  "name": "awall",
+  "description": "Fond d'écran ASCII animé, dessiné par le moteur natif awall.",
+  "shell-version": [
+    "50"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.awall",
+  "url": "https://github.com/Neysixx/awall",
+  "version": 1
+}

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.awall" path="/org/gnome/shell/extensions/awall/">
+    <key name="actif" type="b">
+      <default>true</default>
+      <summary>Afficher le fond animé</summary>
+    </key>
+    <key name="pause-batterie" type="b">
+      <default>true</default>
+      <summary>Figer l'animation sur batterie</summary>
+    </key>
+  </schema>
+</schemalist>

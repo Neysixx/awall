@@ -86,6 +86,8 @@ impl App {
             .build(el, tpl, |it| it.min_by_key(|c| (c.num_samples(), c.depth_size(), c.alpha_size())).expect("aucune config GL"))
             .map_err(e("ouverture de la fenêtre"))?;
         let window = window.ok_or("fenêtre absente")?;
+        // Les clics traversent le fond et arrivent au bureau.
+        if self.opts.desktop { window.set_cursor_hittest(false).map_err(|x| x.to_string())? }
         let raw = window.window_handle().map_err(|x| x.to_string())?.as_raw();
         let display = config.display();
         let base = ContextAttributesBuilder::new().with_context_api(ContextApi::Gles(Some(Version::new(2, 0))));
