@@ -1,19 +1,28 @@
-//! Rendu OpenGL ES 2 : une texture de grille, un atlas de caractères, un triangle.
+//! Rendu OpenGL ES 2 en deux passes : l'animation est calculée une fois par
+//! caractère dans une petite texture, puis l'écran ne fait que la lire.
 use crate::wall::Wall;
 use ab_glyph::{point, Font, FontRef, PxScale, ScaleFont};
 use glow::HasContext;
 
 const FONT: &[u8] = include_bytes!("../assets/DejaVuSansMono-Bold.ttf");
 const VERT: &str = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
-/// Le même shader que la page web.
-const FRAG: &str = include_str!("../assets/wall.frag");
+/// Les mêmes shaders que la page web.
+const CELL: &str = include_str!("../assets/cell.frag");
+const DRAW: &str = include_str!("../assets/wall.frag");
+
+/// Unités de texture : grille source, atlas, grille animée.
+const GRID: u32 = 0;
+const ATLAS: u32 = 1;
+const ANIM: u32 = 2;
 
 pub struct Gfx {
     gl: glow::Context,
-    prog: glow::Program,
+    cell: glow::Program,
+    draw: glow::Program,
     time: Option<glow::UniformLocation>,
-    cols: f32,
-    rows: f32,
+    fbo: glow::Framebuffer,
+    cols: u32,
+    rows: u32,
     chars: Vec<char>,
     size: (u32, u32),
 }
@@ -21,72 +30,83 @@ pub struct Gfx {
 impl Gfx {
     pub fn new(gl: glow::Context, w: Wall) -> Result<Self, String> {
         unsafe {
-            let max = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE) as u32;
-            if w.cols > max || w.rows > max { return Err("grille trop grande pour ce GPU".into()) }
-            let prog = gl.create_program()?;
-            for (kind, src) in [(glow::VERTEX_SHADER, VERT), (glow::FRAGMENT_SHADER, FRAG)] {
-                let s = gl.create_shader(kind)?;
-                gl.shader_source(s, src);
-                gl.compile_shader(s);
-                if !gl.get_shader_compile_status(s) { return Err(gl.get_shader_info_log(s)) }
-                gl.attach_shader(prog, s);
-                gl.delete_shader(s);
-            }
-            gl.link_program(prog);
-            if !gl.get_program_link_status(prog) { return Err(gl.get_program_info_log(prog)) }
-            gl.use_program(Some(prog));
+            let cell = program(&gl, CELL)?;
+            let draw = program(&gl, DRAW)?;
             gl.disable(glow::DITHER);
-
             gl.bind_buffer(glow::ARRAY_BUFFER, Some(gl.create_buffer()?));
             let tri: Vec<u8> = [-1f32, -1., 3., -1., -1., 3.].iter().flat_map(|v| v.to_ne_bytes()).collect();
             gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, &tri, glow::STATIC_DRAW);
-            let p = gl.get_attrib_location(prog, "p").ok_or("attribut absent")?;
-            gl.enable_vertex_attrib_array(p);
-            gl.vertex_attrib_pointer_f32(p, 2, glow::FLOAT, false, 0, 0);
+            gl.enable_vertex_attrib_array(0);
+            gl.vertex_attrib_pointer_f32(0, 2, glow::FLOAT, false, 0, 0);
 
             gl.pixel_store_i32(glow::UNPACK_ALIGNMENT, 1);
-            for unit in [glow::TEXTURE1, glow::TEXTURE0] {
-                gl.active_texture(unit);
-                gl.bind_texture(glow::TEXTURE_2D, Some(gl.create_texture()?));
-                for (k, v) in [(glow::TEXTURE_MIN_FILTER, glow::LINEAR), (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+            let mut anim = None;
+            for (unit, filter) in [(GRID, glow::LINEAR), (ATLAS, glow::LINEAR), (ANIM, glow::NEAREST)] {
+                gl.active_texture(glow::TEXTURE0 + unit);
+                anim = Some(gl.create_texture()?);
+                gl.bind_texture(glow::TEXTURE_2D, anim);
+                for (k, v) in [(glow::TEXTURE_MIN_FILTER, filter), (glow::TEXTURE_MAG_FILTER, filter),
                     (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE), (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE)] {
                     gl.tex_parameter_i32(glow::TEXTURE_2D, k, v as i32);
                 }
             }
-            gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA as i32, w.cols as i32, w.rows as i32, 0,
-                glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(&w.data)));
+            gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA as i32, 1, 1, 0, glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(None));
+            let fbo = gl.create_framebuffer()?;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
+            gl.framebuffer_texture_2d(glow::FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, anim, 0);
+            if gl.check_framebuffer_status(glow::FRAMEBUFFER) != glow::FRAMEBUFFER_COMPLETE { return Err("texture d'animation refusée par le GPU".into()) }
 
-            let u = |n: &str| gl.get_uniform_location(prog, n);
-            gl.uniform_1_i32(u("G").as_ref(), 0);
-            gl.uniform_1_i32(u("A").as_ref(), 1);
-            gl.uniform_2_f32(u("grid").as_ref(), w.cols as f32, w.rows as f32);
-            for (n, v) in [("n", w.chars.len() as f32), ("fx", w.fx), ("amt", w.amt), ("glow", w.glow), ("fixe", w.fixed as u8 as f32)] {
-                gl.uniform_1_f32(u(n).as_ref(), v);
-            }
-            gl.uniform_3_f32(u("bg").as_ref(), w.bg[0], w.bg[1], w.bg[2]);
-            gl.uniform_3_f32(u("tint").as_ref(), w.tint[0], w.tint[1], w.tint[2]);
-            let time = u("t");
-            Ok(Gfx { prog, time, cols: w.cols as f32, rows: w.rows as f32, chars: w.chars, size: (0, 0), gl })
+            let time = gl.get_uniform_location(cell, "t");
+            let mut g = Gfx { gl, cell, draw, time, fbo, cols: 0, rows: 0, chars: vec![], size: (0, 0) };
+            g.load(w)?;
+            Ok(g)
         }
+    }
+
+    /// Remplace le fond affiché, sans rien recréer d'autre que le contenu des textures.
+    pub fn load(&mut self, w: Wall) -> Result<(), String> {
+        let gl = &self.gl;
+        unsafe {
+            let max = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE) as u32;
+            if w.cols > max || w.rows > max { return Err("grille trop grande pour ce GPU".into()) }
+            for (unit, px) in [(GRID, Some(&w.data[..])), (ANIM, None)] {
+                gl.active_texture(glow::TEXTURE0 + unit);
+                gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA as i32, w.cols as i32, w.rows as i32, 0,
+                    glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(px));
+            }
+            for prog in [self.cell, self.draw] {
+                gl.use_program(Some(prog));
+                let u = |n: &str| gl.get_uniform_location(prog, n);
+                for (n, v) in [("G", GRID), ("A", ATLAS), ("C", ANIM)] { gl.uniform_1_i32(u(n).as_ref(), v as i32) }
+                for (n, v) in [("n", w.chars.len() as f32), ("fx", w.fx), ("amt", w.amt), ("glow", w.glow), ("fixe", w.fixed as u8 as f32)] {
+                    gl.uniform_1_f32(u(n).as_ref(), v);
+                }
+                gl.uniform_2_f32(u("grid").as_ref(), w.cols as f32, w.rows as f32);
+                gl.uniform_3_f32_slice(u("bg").as_ref(), &w.bg);
+                gl.uniform_3_f32_slice(u("tint").as_ref(), &w.tint);
+            }
+        }
+        (self.cols, self.rows, self.chars, self.size) = (w.cols, w.rows, w.chars, (0, 0));
+        Ok(())
     }
 
     pub fn renderer(&self) -> String { unsafe { self.gl.get_parameter_string(glow::RENDERER) } }
 
     fn resize(&mut self, w: u32, h: u32) {
         self.size = (w, h);
-        let (wf, hf) = (w as f32, h as f32);
+        let (wf, hf, cols, rows) = (w as f32, h as f32, self.cols as f32, self.rows as f32);
         // La grille couvre tout l'écran, une cellule est deux fois plus haute que large.
-        let cw = (wf / self.cols).max(hf / (2.0 * self.rows));
+        let cw = (wf / cols).max(hf / (2.0 * rows));
         let aw = (cw.ceil() as usize).clamp(2, 128);
         let px = atlas(&self.chars, aw);
         let gl = &self.gl;
         unsafe {
-            gl.viewport(0, 0, w as i32, h as i32);
-            let u = |n: &str, x: f32, y: f32| gl.uniform_2_f32(gl.get_uniform_location(self.prog, n).as_ref(), x, y);
+            gl.use_program(Some(self.draw));
+            let u = |n: &str, x: f32, y: f32| gl.uniform_2_f32(gl.get_uniform_location(self.draw, n).as_ref(), x, y);
             u("res", wf, hf);
             u("cell", cw, cw * 2.0);
-            u("off", (wf - cw * self.cols) / 2.0, (hf - cw * 2.0 * self.rows) / 2.0);
-            gl.active_texture(glow::TEXTURE1);
+            u("off", (wf - cw * cols) / 2.0, (hf - cw * 2.0 * rows) / 2.0);
+            gl.active_texture(glow::TEXTURE0 + ATLAS);
             gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::LUMINANCE as i32, aw as i32 * 16, aw as i32 * 32, 0,
                 glow::LUMINANCE, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(&px)));
         }
@@ -95,8 +115,16 @@ impl Gfx {
     pub fn draw(&mut self, w: u32, h: u32, t: f32) {
         if self.size != (w, h) { self.resize(w, h) }
         unsafe {
-            self.gl.uniform_1_f32(self.time.as_ref(), t);
-            self.gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            let gl = &self.gl;
+            gl.bind_framebuffer(glow::FRAMEBUFFER, Some(self.fbo));
+            gl.viewport(0, 0, self.cols as i32, self.rows as i32);
+            gl.use_program(Some(self.cell));
+            gl.uniform_1_f32(self.time.as_ref(), t);
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            gl.viewport(0, 0, w as i32, h as i32);
+            gl.use_program(Some(self.draw));
+            gl.draw_arrays(glow::TRIANGLES, 0, 3);
         }
     }
 
@@ -106,6 +134,24 @@ impl Gfx {
         let mut out = format!("P6\n{w} {h}\n255\n").into_bytes();
         for row in px.chunks(w as usize * 4).rev() { for p in row.chunks(4) { out.extend(&p[..3]) } }
         std::fs::write(path, out)
+    }
+}
+
+fn program(gl: &glow::Context, frag: &str) -> Result<glow::Program, String> {
+    unsafe {
+        let prog = gl.create_program()?;
+        for (kind, src) in [(glow::VERTEX_SHADER, VERT), (glow::FRAGMENT_SHADER, frag)] {
+            let s = gl.create_shader(kind)?;
+            gl.shader_source(s, src);
+            gl.compile_shader(s);
+            if !gl.get_shader_compile_status(s) { return Err(gl.get_shader_info_log(s)) }
+            gl.attach_shader(prog, s);
+            gl.delete_shader(s);
+        }
+        gl.bind_attrib_location(prog, 0, "p");
+        gl.link_program(prog);
+        if !gl.get_program_link_status(prog) { return Err(gl.get_program_info_log(prog)) }
+        Ok(prog)
     }
 }
 
@@ -142,8 +188,10 @@ fn atlas(chars: &[char], aw: usize) -> Vec<u8> {
 
 #[cfg(test)]
 mod tests {
-    #[test] fn shader_identique_a_l_editeur() {
+    #[test] fn shaders_identiques_a_l_editeur() {
         let editeur = include_str!("../editeur/index.html");
-        assert!(editeur.contains(super::FRAG.trim()), "assets/wall.frag et FS dans editeur/index.html ont divergé");
+        for (nom, src) in [("cell.frag", super::CELL), ("wall.frag", super::DRAW)] {
+            assert!(editeur.contains(src.trim()), "assets/{nom} et editeur/index.html ont divergé");
+        }
     }
 }

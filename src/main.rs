@@ -1,6 +1,5 @@
 //! awall : affiche un fond ASCII animé exporté par la page web.
-//! La grille est envoyée une fois au GPU ; chaque image ne coûte ensuite
-//! qu'un uniform de temps et un triangle.
+//! La grille est envoyée une fois au GPU, qui fait ensuite tout le travail.
 mod gfx;
 mod wall;
 
@@ -166,7 +165,7 @@ impl ApplicationHandler for App {
         if self.end.is_some_and(|e| now >= e) {
             if let (Some(p), Some(l)) = (&self.args.capture, &mut self.live) {
                 let s = l.window.inner_size();
-                l.gfx.draw(s.width, s.height, self.clock);
+                l.gfx.draw(s.width, s.height, self.args.duration.unwrap_or(0.0) * self.speed);
                 if let Err(x) = l.gfx.capture(p, s.width, s.height) { self.error = Some(format!("capture : {x}")) }
             }
             el.exit();
