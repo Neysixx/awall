@@ -1,0 +1,16 @@
+# Changelog
+
+## 0.1.0 (2026-12-26)
+
+
+### Features
+
+* **editor:** turn the page into a local configuration front ([692af00](https://github.com/Neysixx/awall/commit/692af008c46982c1407c45bc2f148f34afb84c6f))
+* **engine:** add desktop mode, live commands and a local config server ([8767ecf](https://github.com/Neysixx/awall/commit/8767ecff581583c45c2fd273897b6f1f701b2ab3))
+* **extension:** show awall as the GNOME 50 desktop background ([b1e293c](https://github.com/Neysixx/awall/commit/b1e293cb17e41441f3af841395ca546057fa707e))
+* replace the web page with a native app that installs itself ([d96da37](https://github.com/Neysixx/awall/commit/d96da37f9afe30f767e101b235b5742ff0cde8ad))
+
+
+### Performance Improvements
+
+* **render:** animate once per character instead of once per pixel ([04f4c97](https://github.com/Neysixx/awall/commit/04f4c97be3cd82b6ca2d9f4644e57a2138c7e614))
