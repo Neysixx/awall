@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/Neysixx/awall/compare/v0.1.0...v0.2.0) (2026-12-26)
+
+
+### Features
+
+* switch awall to English and fix updates ([dcd375f](https://github.com/Neysixx/awall/commit/dcd375f6241b9af98e00fa8f40240d99ff7996e6))
+
 ## 0.1.0 (2026-12-26)
 
 
