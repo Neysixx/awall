@@ -1,9 +1,9 @@
 precision highp float;
-uniform vec2 grid;uniform float t,fx,amt,fixe;uniform vec3 tint;uniform sampler2D G;
+uniform vec2 grid;uniform float t,fx,amt,still;uniform vec3 tint;uniform sampler2D G;
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-vec4 at(vec2 c){return texture2D(G,((fixe>.5?floor(c+.5):c)+.5)/grid);}
+vec4 at(vec2 c){return texture2D(G,((still>.5?floor(c+.5):c)+.5)/grid);}
 void main(){
  vec2 c=floor(gl_FragCoord.xy),u=c;
  float gain=1.,plus=0.,white=0.,split=0.,k=grid.x/200.;
@@ -34,6 +34,6 @@ void main(){
  if(split>0.){col.r=at(u+vec2(split,0.)).r;col.b=at(u-vec2(split,0.)).b;}
  float L=clamp(s.a*gain+plus,0.,1.);
  col=mix(col,tint,clamp(plus*2.,0.,.8));col=col*mix(1.,clamp(gain,.35,1.6),.7);col=mix(col,vec3(1.),white);
- if(fixe>.5)L=s.a; /* ASCII collé : on garde ses lettres, seules les couleurs vivent */
- gl_FragColor=vec4(col/1.5,L); /* col peut atteindre 1,42 */
+ if(still>.5)L=s.a; /* pasted ASCII: its letters stay, only the colors move */
+ gl_FragColor=vec4(col/1.5,L); /* col can reach 1.42 */
 }

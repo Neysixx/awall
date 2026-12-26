@@ -4,7 +4,7 @@ import Mtk from 'gi://Mtk';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-/** Dit si des fenêtres cachent entièrement le bureau, sur tous les écrans. */
+/** Tells whether windows hide the desktop entirely, on all monitors. */
 export class Coverage {
     constructor(onChange) {
         this._onChange = onChange;
@@ -26,7 +26,7 @@ export class Coverage {
         Main.overview.disconnectObject(this);
     }
 
-    /** Une action déclenche souvent plusieurs signaux : un seul calcul suffit. */
+    /** One action often raises several signals: computing once is enough. */
     _later() {
         this._idle ||= GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._idle = 0;

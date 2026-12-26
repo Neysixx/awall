@@ -7,7 +7,7 @@ import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension
 import {BackgroundManager} from 'resource:///org/gnome/shell/ui/background.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-/** Arrondit les coins comme GNOME le fait pour son propre fond dans la vue d'ensemble. */
+/** Rounds the corners as GNOME does for its own background in the overview. */
 const Round = GObject.registerClass(
 class AwallRound extends Shell.GLSLEffect {
     _init(params) {
@@ -23,7 +23,7 @@ class AwallRound extends Shell.GLSLEffect {
             cogl_color_out *= clamp(radius + 0.5 - length(max(q, 0.0)), 0.0, 1.0);`, false);
     }
 
-    /** @param {number[]} area centre puis demi-taille de la partie visible */
+    /** @param {number[]} area center then half size of the visible part */
     update(width, height, area, radius) {
         this.set_uniform_float(this._area, 4, area);
         this.set_uniform_float(this._size, 2, [width, height]);
@@ -32,7 +32,7 @@ class AwallRound extends Shell.GLSLEffect {
     }
 });
 
-/** Copie de la fenêtre du moteur, agrandie pour couvrir toute la place sans se déformer. */
+/** Copy of the engine window, enlarged to cover all the space without distortion. */
 const Cover = GObject.registerClass(
 class AwallCover extends Clutter.Actor {
     _init(source, background) {
@@ -47,14 +47,14 @@ class AwallCover extends Clutter.Actor {
         this.connect('notify::allocation', () => this._updateRound());
     }
 
-    /** L'effet passe par une image intermédiaire : il reste coupé quand les coins sont droits. */
+    /** The effect goes through an intermediate image: it stays off when corners are square. */
     _updateRound() {
         const radius = this._content.rounded_clip_radius;
         this._round.enabled = radius > 0;
         const monitor = Main.layoutManager.monitors[this._monitor];
         if (!radius || !monitor)
             return;
-        // La vue d'ensemble ne montre que la zone de travail, sans la barre ni le dock.
+        // The overview only shows the work area, without the top bar or the dock.
         const work = Main.layoutManager.getWorkAreaForMonitor(this._monitor);
         const [kx, ky] = [this.width / monitor.width, this.height / monitor.height];
         const [hw, hh] = [work.width * kx / 2, work.height * ky / 2];
@@ -83,9 +83,9 @@ class AwallCover extends Clutter.Actor {
 });
 
 /**
- * GNOME recrée ses fonds à la demande : vue d'ensemble, changement d'espace de
- * travail, autres écrans. On pose une copie sur chacun, sauf là où la vraie
- * fenêtre est déjà visible.
+ * GNOME recreates its backgrounds on demand: overview, workspace switch, other
+ * monitors. Each one gets a copy, except where the real window is already
+ * visible.
  */
 export class Backgrounds {
     constructor() {

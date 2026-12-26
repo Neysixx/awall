@@ -1,4 +1,4 @@
-//! Fabrique d'un fond : image ou ASCII collé -> grille animée, et fichiers de la bibliothèque.
+//! Makes a wallpaper: image or pasted ASCII to animated grid, and the library files.
 use std::path::{Path, PathBuf};
 
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -9,35 +9,35 @@ use serde_json::{json, Value};
 use crate::{control, gfx, wall::{self, Wall}};
 
 pub const SETS: [(&str, &str); 6] = [
-    ("Classique", " .:-=+*#%@"),
-    ("Détaillé", " .'`^,:;Il!i~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$"),
-    ("Blocs", " ░▒▓█"), ("Binaire", " 01"),
-    ("Lettres", " iltcjrsvzaoneudpqbgkhmwASDRBMW"), ("Points", " ·:∴•●"),
+    ("Classic", " .:-=+*#%@"),
+    ("Detailed", " .'`^,:;Il!i~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$"),
+    ("Blocks", " ░▒▓█"), ("Binary", " 01"),
+    ("Letters", " iltcjrsvzaoneudpqbgkhmwASDRBMW"), ("Dots", " ·:∴•●"),
 ];
-pub const CUSTOM: &str = "Les miens";
+pub const CUSTOM: &str = "Custom";
 type Ramp = [[u8; 3]; 3];
 pub const PALETTES: [(&str, Option<Ramp>); 6] = [
-    ("Celles de l’image", None),
-    ("Crépuscule", Some([[0x5b, 0x3b, 0x8c], [0xff, 0x6b, 0x6b], [0xff, 0xe3, 0xa3]])),
+    ("From the image", None),
+    ("Dusk", Some([[0x5b, 0x3b, 0x8c], [0xff, 0x6b, 0x6b], [0xff, 0xe3, 0xa3]])),
     ("Glacier", Some([[0x1f, 0x5f, 0x8b], [0x5c, 0xc8, 0xd7], [0xf2, 0xff, 0xff]])),
-    ("Braise", Some([[0x7a, 0x1f, 0x12], [0xff, 0x7a, 0x2e], [0xff, 0xf0, 0xb8]])),
-    ("Phosphore", Some([[0x0b, 0x5a, 0x34], [0x3d, 0xdc, 0x84], [0xdc, 0xff, 0xe6]])),
-    ("Blanc", Some([[0x6d, 0x76, 0x80], [0xc3, 0xca, 0xd0], [0xff, 0xff, 0xff]])),
+    ("Ember", Some([[0x7a, 0x1f, 0x12], [0xff, 0x7a, 0x2e], [0xff, 0xf0, 0xb8]])),
+    ("Phosphor", Some([[0x0b, 0x5a, 0x34], [0x3d, 0xdc, 0x84], [0xdc, 0xff, 0xe6]])),
+    ("White", Some([[0x6d, 0x76, 0x80], [0xc3, 0xca, 0xd0], [0xff, 0xff, 0xff]])),
 ];
-pub const EFFECTS: [&str; 6] = ["Vagues", "Courant", "Pluie", "Étincelles", "Balayage", "Glitch"];
-/// Côté maximal de l'image gardée avec le fond : bien assez pour 640 colonnes.
+pub const EFFECTS: [&str; 6] = ["Waves", "Drift", "Rain", "Sparkle", "Sweep", "Glitch"];
+/// Longest side of the image kept with the wallpaper: plenty for 640 columns.
 const PHOTO: u32 = 1280;
 
-/// Mêmes noms que les réglages de l'ancienne page web, pour rouvrir ses fonds.
+/// Same names as the settings of the former web page, so its wallpapers still open.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub cols: f32, pub set: String, pub custom: String, pub pal: String,
     pub con: f32, pub lum: f32, pub glow: f32, pub bg: String, pub inv: bool,
     pub fx: usize, pub amt: f32, pub spd: f32, pub fps: f32, pub ratio: String,
-    /// Absents des anciens fonds, qui doivent garder leur aspect.
+    /// Missing from older wallpapers, which must keep their look.
     #[serde(default = "off")] pub oled: bool,
-    #[serde(default)] pub noir: f32,
+    #[serde(default, alias = "noir")] pub black: f32,
 }
 
 fn off() -> bool { false }
@@ -45,8 +45,8 @@ fn off() -> bool { false }
 impl Default for Settings {
     fn default() -> Self {
         Settings { cols: 400.0, set: SETS[0].0.into(), custom: " .oO@".into(), pal: PALETTES[0].0.into(),
-            con: 115.0, lum: 110.0, glow: 0.0, bg: "#000000".into(), inv: false, oled: true, noir: 12.0,
-            fx: 1, amt: 60.0, spd: 100.0, fps: 15.0, ratio: "ecran".into() }
+            con: 115.0, lum: 110.0, glow: 0.0, bg: "#000000".into(), inv: false, oled: true, black: 12.0,
+            fx: 1, amt: 60.0, spd: 100.0, fps: 15.0, ratio: "screen".into() }
     }
 }
 
@@ -63,7 +63,7 @@ pub struct Grid {
 pub enum Source {
     Image(RgbImage),
     Text(String),
-    /// Fond sans son image d'origine : seuls le mouvement et la lueur se règlent.
+    /// Wallpaper without its original image: only motion and glow can change.
     Ready(Grid),
 }
 
@@ -74,9 +74,9 @@ pub fn hex(s: &str) -> [u8; 3] {
 
 pub fn read_image(path: &Path) -> Result<RgbImage, String> {
     let im = image::ImageReader::open(path).and_then(|r| r.with_guessed_format()).map_err(|x| x.to_string())?
-        .decode().map_err(|_| "Ce fichier ne s’ouvre pas comme une image. Essaie en JPG, PNG ou WebP.")?;
+        .decode().map_err(|_| "This file does not open as an image. Try JPG, PNG or WebP.")?;
     let im = if im.width().max(im.height()) > PHOTO { im.resize(PHOTO, PHOTO, imageops::FilterType::Triangle) } else { im };
-    // La transparence devient noire.
+    // Transparency becomes black.
     let rgba = im.to_rgba8();
     Ok(RgbImage::from_fn(rgba.width(), rgba.height(), |x, y| {
         let [r, g, b, a] = rgba.get_pixel(x, y).0;
@@ -100,7 +100,7 @@ fn text_lines(text: &str) -> Vec<Vec<char>> {
     let mut plain = String::new();
     let mut it = text.chars().peekable();
     while let Some(c) = it.next() {
-        // Codes couleur d'un terminal : ESC [ ... m
+        // Terminal color codes: ESC [ ... m
         if c == '\x1b' && it.peek() == Some(&'[') { for d in it.by_ref() { if d.is_ascii_alphabetic() { break } } continue }
         if c == '\t' { plain.push_str("    ") } else { plain.push(c) }
     }
@@ -112,7 +112,7 @@ fn text_lines(text: &str) -> Vec<Vec<char>> {
     }
 }
 
-/// Densité de chaque caractère, entre 0 et 1, et couleur moyenne de l'image dessous.
+/// Density of each character, from 0 to 1, and average color of the image below it.
 struct Cells { cols: usize, rows: usize, chars: Vec<char>, level: Vec<f32>, color: Option<Vec<[f32; 3]>> }
 
 fn from_text(text: &str, ratio: f32) -> Cells {
@@ -136,7 +136,7 @@ fn from_image(im: &RgbImage, s: &Settings, ratio: f32) -> Cells {
     let cols = s.cols.clamp(16.0, 1024.0) as usize;
     let rows = ((cols as f32 / ratio / 2.0).round() as usize).max(2);
     let set = SETS.iter().find(|(n, _)| *n == s.set).map_or(s.custom.as_str(), |(_, c)| c);
-    // L'image remplit l'écran, le surplus est coupé au centre.
+    // The image fills the screen, the excess is cropped around the center.
     let (w, h) = (im.width() as f32, im.height() as f32);
     let (cw, ch) = (w.min(h * ratio).max(1.0), h.min(w / ratio).max(1.0));
     let part = imageops::crop_imm(im, ((w - cw) / 2.0) as u32, ((h - ch) / 2.0) as u32, cw as u32, ch as u32).to_image();
@@ -159,8 +159,8 @@ fn from_image(im: &RgbImage, s: &Settings, ratio: f32) -> Cells {
             let mut v = (raw[i] + 0.7 * (raw[i] - sum / n) - lo) / (hi - lo);
             if s.inv { v = 1.0 - v }
             let v = ((v - 0.5) * s.con / 100.0 + 0.5).clamp(0.0, 1.0).powf(100.0 / s.lum.max(1.0));
-            // Sous le seuil, le caractère disparaît ; au-dessus, l'échelle repart de zéro.
-            let cut = if s.oled { s.noir / 100.0 } else { 0.0 };
+            // Below the threshold the character disappears; above it, the scale starts again from zero.
+            let cut = if s.oled { s.black / 100.0 } else { 0.0 };
             level[i] = ((v - cut) / (1.0 - cut)).max(0.0);
         }
     }
@@ -200,11 +200,11 @@ impl Settings {
     pub fn set_oled(&mut self, on: bool) {
         self.oled = on;
         (self.bg, self.glow) = if on { ("#000000".into(), 0.0) } else { ("#050a12".into(), 45.0) };
-        if on && self.noir == 0.0 { self.noir = 12.0 }
+        if on && self.black == 0.0 { self.black = 12.0 }
     }
 }
 
-/// Part estimée des pixels totalement noirs, donc éteints sur un écran OLED, hors animation.
+/// Estimated share of fully black pixels, so off on an OLED screen, animation aside.
 pub fn dark_share(g: &Grid, s: &Settings) -> f32 {
     if s.bg != "#000000" { return 0.0 }
     let lit: Vec<f32> = g.chars.iter().map(|&c| gfx::lit(c)).collect();
@@ -222,7 +222,7 @@ pub fn to_wall(g: &Grid, s: &Settings) -> Wall {
         bg: hex(&s.bg).map(|v| v as f32 / 255.0), fx: s.fx as f32, amt: s.amt / 100.0, glow: s.glow / 100.0, spd: s.spd / 100.0, fps: s.fps }
 }
 
-/// Les caractères seuls, sans les couleurs.
+/// The characters alone, without their colors.
 pub fn to_text(g: &Grid) -> String {
     let last = (g.chars.len() - 1) as f32;
     g.data.chunks(g.cols as usize * 4).map(|row| {
@@ -233,7 +233,16 @@ pub fn to_text(g: &Grid) -> String {
 
 pub struct Project { pub source: Source, pub settings: Settings, pub grid: Grid }
 
-/// Rouvre un fond avec ses réglages s'il les contient, sinon avec sa seule grille.
+/// Names used up to 0.1.0, still present in saved wallpapers.
+fn english(name: &str) -> &str {
+    const NAMES: [(&str, &str); 12] = [
+        ("Classique", "Classic"), ("Détaillé", "Detailed"), ("Blocs", "Blocks"), ("Binaire", "Binary"), ("Lettres", "Letters"), ("Points", "Dots"),
+        ("Les miens", CUSTOM), ("Celles de l’image", "From the image"), ("Crépuscule", "Dusk"), ("Braise", "Ember"), ("Phosphore", "Phosphor"), ("Blanc", "White"),
+    ];
+    NAMES.iter().find(|(old, _)| *old == name).map_or(name, |(_, new)| new)
+}
+
+/// Reopens a wallpaper with its settings if it has them, otherwise with its grid alone.
 pub fn parse(text: &str) -> Result<Project, String> {
     let w = wall::parse(text)?;
     let edition: Option<Value> = match text.split_once(r#"id="edition">"#) {
@@ -242,6 +251,8 @@ pub fn parse(text: &str) -> Result<Project, String> {
     };
     let grid = Grid { fixed: w.fixed, cols: w.cols, rows: w.rows, chars: w.chars, data: w.data, tint: w.tint };
     let mut settings: Settings = edition.as_ref().and_then(|e| serde_json::from_value(e["S"].clone()).ok()).unwrap_or_default();
+    (settings.set, settings.pal) = (english(&settings.set).into(), english(&settings.pal).into());
+    if settings.ratio == "ecran" { settings.ratio = "screen".into() }
     let [r, g, b] = w.bg.map(|v| (v * 255.0).round() as u8);
     settings.bg = format!("#{r:02x}{g:02x}{b:02x}");
     (settings.fx, settings.amt, settings.glow, settings.spd, settings.fps) = (w.fx as usize, (w.amt * 100.0).round(), (w.glow * 100.0).round(), (w.spd * 100.0).round(), w.fps);
@@ -269,19 +280,19 @@ pub fn serialize(p: &Project) -> Result<String, String> {
         Source::Ready(_) => {}
     }
     Ok(json!({
-        "fixe": g.fixed, "cols": g.cols, "rows": g.rows, "chars": g.chars.iter().collect::<String>(), "data": STANDARD.encode(&g.data), "tint": g.tint,
+        "fixed": g.fixed, "cols": g.cols, "rows": g.rows, "chars": g.chars.iter().collect::<String>(), "data": STANDARD.encode(&g.data), "tint": g.tint,
         "fx": s.fx, "amt": s.amt / 100.0, "glow": s.glow / 100.0, "bg": s.bg, "spd": s.spd / 100.0, "fps": s.fps,
         "edition": { "S": s, "text": text, "photo": photo },
     }).to_string())
 }
 
 pub const EXAMPLES: [(&str, &[u8]); 3] = [
-    ("Méduse", include_bytes!("../assets/exemples/meduse.jpg")),
-    ("Planète", include_bytes!("../assets/exemples/planete.jpg")),
-    ("Côte", include_bytes!("../assets/exemples/cote.jpg")),
+    ("Jellyfish", include_bytes!("../assets/examples/jellyfish.jpg")),
+    ("Planet", include_bytes!("../assets/examples/planet.jpg")),
+    ("Coast", include_bytes!("../assets/examples/coast.jpg")),
 ];
 
-/// Un des fonds fournis. Le premier sert de fond par défaut.
+/// One of the built-in wallpapers. The first one is the default.
 pub fn example(i: usize, screen: f32) -> Result<Project, String> {
     let source = Source::Image(image::load_from_memory(EXAMPLES[i].1).map_err(|x| x.to_string())?.to_rgb8());
     let settings = Settings::default();
@@ -301,18 +312,18 @@ pub fn stem(p: &Path) -> String { p.file_stem().unwrap_or_default().to_string_lo
 fn clean(name: &str) -> String {
     let s: String = name.chars().map(|c| if c == '/' || c.is_control() { ' ' } else { c }).collect();
     let s: String = s.trim_start_matches(|c: char| c == '.' || c.is_whitespace()).chars().take(50).collect();
-    if s.trim().is_empty() { "Sans titre".into() } else { s.trim().into() }
+    if s.trim().is_empty() { "Untitled".into() } else { s.trim().into() }
 }
 
-/// Écrit dans la bibliothèque, sans jamais écraser un autre fond que celui qui était ouvert.
+/// Writes to the library, never overwriting a wallpaper other than the one that was open.
 pub fn save(p: &Project, name: &str, opened: Option<&Path>) -> Result<PathBuf, String> {
     let dir = control::library()?;
     std::fs::create_dir_all(&dir).map_err(|x| x.to_string())?;
     let name = clean(name);
     let taken = |n: &str| ["awall", "html"].iter().map(|e| dir.join(format!("{n}.{e}"))).any(|f| f.exists() && !(Some(f.as_path()) == opened && f.extension().is_some_and(|e| e == "awall")));
     let free = std::iter::once(name.clone()).chain((2..).map(|i| format!("{name} {i}"))).find(|n| !taken(n)).unwrap_or(name);
-    let (path, tmp) = (dir.join(format!("{free}.awall")), dir.join(".ecriture"));
-    std::fs::write(&tmp, serialize(p)?).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|x| format!("Enregistrement impossible : {x}"))?;
+    let (path, tmp) = (dir.join(format!("{free}.awall")), dir.join(".writing"));
+    std::fs::write(&tmp, serialize(p)?).and_then(|_| std::fs::rename(&tmp, &path)).map_err(|x| format!("Could not save: {x}"))?;
     Ok(path)
 }
 
@@ -322,21 +333,21 @@ mod tests {
 
     fn photo() -> RgbImage { RgbImage::from_fn(320, 180, |x, y| image::Rgb([(x * 255 / 319) as u8, (y * 255 / 179) as u8, 90])) }
 
-    #[test] fn image_vers_grille() {
+    #[test] fn image_to_grid() {
         let g = build(&Source::Image(photo()), &Settings::default(), 32.0 / 9.0);
         assert_eq!((g.cols, g.rows, g.data.len()), (400, 56, 400 * 56 * 4));
         assert_eq!(g.chars.first(), Some(&' '));
-        assert!(g.data[3] < g.data[g.data.len() - 1], "le coin clair doit être plus dense que le coin sombre");
+        assert!(g.data[3] < g.data[g.data.len() - 1], "the bright corner must be denser than the dark one");
     }
 
-    #[test] fn texte_garde_ses_lettres() {
+    #[test] fn text_keeps_its_letters() {
         let g = build(&Source::Text("\n\x1b[31mab\x1b[0m\n c\n\n".into()), &Settings::default(), 1.7778);
         assert!(g.fixed);
         let t = to_text(&g);
         assert_eq!(t.split_whitespace().collect::<Vec<_>>(), ["ab", "c"]);
     }
 
-    #[test] fn aller_retour_du_fichier() {
+    #[test] fn file_round_trip() {
         let settings = Settings { fx: 3, cols: 120.0, pal: "Glacier".into(), ..Default::default() };
         let source = Source::Image(photo());
         let grid = build(&source, &settings, 1.6);
@@ -345,19 +356,29 @@ mod tests {
         assert!(p.settings == settings && p.grid.data == grid.data);
     }
 
-    #[test] fn oled_eteint_les_noirs() {
+    #[test] fn oled_turns_blacks_off() {
         let src = Source::Image(photo());
         let normal = build(&src, &Settings { oled: false, ..Default::default() }, 1.6);
-        let s = Settings { noir: 30.0, ..Default::default() };
+        let s = Settings { black: 30.0, ..Default::default() };
         let oled = build(&src, &s, 1.6);
         let black = |g: &Grid| g.data.chunks(4).filter(|p| p[3] == 0).count();
         assert!(black(&oled) > black(&normal));
         assert!(dark_share(&oled, &s) > dark_share(&oled, &Settings { glow: 40.0, ..s.clone() }));
         let old: Settings = serde_json::from_str(r##"{"bg":"#050a12"}"##).unwrap();
-        assert!(!old.oled && old.noir == 0.0);
+        assert!(!old.oled && old.black == 0.0);
     }
 
-    #[test] fn noms_de_fichiers() {
-        for (a, b) in [("../../x", "x"), ("  ", "Sans titre"), ("a/b", "a b")] { assert!(!clean(a).contains('/')); if a != "../../x" { assert_eq!(clean(a), b) } }
+    #[test] fn opens_files_with_french_names() {
+        let source = Source::Image(photo());
+        let settings = Settings { set: "Blocks".into(), pal: "Ember".into(), black: 30.0, ..Default::default() };
+        let grid = build(&source, &settings, 1.6);
+        let new = serialize(&Project { source, settings: settings.clone(), grid }).unwrap();
+        let old = new.replace("\"Blocks\"", "\"Blocs\"").replace("\"Ember\"", "\"Braise\"").replace("\"black\"", "\"noir\"").replace("\"screen\"", "\"ecran\"").replace("\"fixed\"", "\"fixe\"");
+        assert_ne!(old, new);
+        assert!(parse(&old).unwrap().settings == settings);
+    }
+
+    #[test] fn file_names() {
+        for (a, b) in [("../../x", "x"), ("  ", "Untitled"), ("a/b", "a b")] { assert!(!clean(a).contains('/')); if a != "../../x" { assert_eq!(clean(a), b) } }
     }
 }

@@ -1,4 +1,4 @@
-//! L'application : bibliothèque, réglages et aperçu dessiné par le vrai moteur.
+//! The application: library, settings and a preview drawn by the real engine.
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -11,7 +11,7 @@ use image::RgbImage;
 use crate::forge::{self, Grid, Project, Settings, Source};
 use crate::{control, gfx::Gfx, install, wall::Wall};
 
-/// Noir pur : ces pixels sont éteints sur un écran OLED.
+/// Pure black: these pixels are off on an OLED screen.
 const BG: Color32 = Color32::BLACK;
 const SURFACE: Color32 = Color32::from_rgb(21, 23, 26);
 const RAISED: Color32 = Color32::from_rgb(36, 39, 43);
@@ -20,7 +20,7 @@ const TEXT: Color32 = Color32::from_rgb(232, 230, 224);
 const DIM: Color32 = Color32::from_rgb(152, 155, 160);
 const GAP: f32 = 24.0;
 const SIDE: f32 = 264.0;
-/// macOS fournit sa barre de titre, GNOME laisse l'application la dessiner.
+/// macOS provides its title bar, GNOME lets the application draw it.
 const OWN_BAR: bool = cfg!(target_os = "linux");
 
 pub fn run() -> Result<(), String> {
@@ -49,7 +49,7 @@ struct App {
     name: String,
     origin: Origin,
     current: Option<PathBuf>,
-    /// Texte en cours de collage, tant que la zone est ouverte.
+    /// Text being pasted, while the box is open.
     paste: Option<String>,
     modified: bool,
     rebuild: bool,
@@ -61,7 +61,7 @@ struct App {
     sure: Option<(PathBuf, Instant)>,
     note: String,
     offer: Option<&'static str>,
-    /// Résultat de l'installation, affiché à la place du bouton.
+    /// Result of the installation, shown in place of the button.
     advice: String,
     images: (Sender<Loaded>, Receiver<Loaded>),
 }
@@ -71,7 +71,7 @@ type Loaded = Result<(String, RgbImage), String>;
 impl App {
     fn new(cc: &eframe::CreationContext) -> Result<Self, String> {
         style(&cc.egui_ctx);
-        let gl = cc.gl.clone().ok_or("OpenGL indisponible")?;
+        let gl = cc.gl.clone().ok_or("OpenGL is not available")?;
         let current = control::current();
         let opened = current.clone().and_then(|p| Some((forge::parse(&std::fs::read_to_string(&p).ok()?).ok()?, forge::stem(&p), Origin::File(p))));
         let (project, name, origin) = match opened {
@@ -141,22 +141,22 @@ impl App {
         let done = self.save(ctx).and_then(|p| control::set(&p));
         self.current = control::current();
         self.note = match done {
-            Ok(true) => "Sur ton bureau.".into(),
-            Ok(false) => "Choisi. Il s’affichera quand le fond de bureau sera actif.".into(),
+            Ok(true) => "On your desktop.".into(),
+            Ok(false) => "Selected. It will show once the desktop wallpaper is running.".into(),
             Err(x) => x,
         };
     }
 
     fn trash(&mut self, ctx: &egui::Context, path: PathBuf) {
         let ok = std::process::Command::new("gio").args(["trash", "--"]).arg(&path).status().is_ok_and(|s| s.success());
-        self.note = if ok { format!("« {} » est dans la corbeille.", forge::stem(&path)) } else { "La mise à la corbeille a échoué.".into() };
+        self.note = if ok { format!("“{}” is in the trash.", forge::stem(&path)) } else { "Could not move it to the trash.".into() };
         if ok && self.origin == Origin::File(path) { (self.origin, self.modified) = (Origin::New, true) }
         self.refresh(ctx);
     }
 
     fn pick(&self, ctx: &egui::Context) {
         let (tx, ctx) = (self.images.0.clone(), ctx.clone());
-        let ask = rfd::AsyncFileDialog::new().set_title("Choisir une image").add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_file();
+        let ask = rfd::AsyncFileDialog::new().set_title("Choose an image").add_filter("Images", &["png", "jpg", "jpeg", "webp"]).pick_file();
         std::thread::spawn(move || {
             if let Some(f) = pollster::block_on(ask) { load(f.path(), &tx) }
             ctx.request_repaint();
@@ -171,7 +171,7 @@ impl App {
         let (preview, clock) = (self.preview.clone(), self.clock);
         let draw = egui_glow::CallbackFn::new(move |info, _| {
             let Ok(mut p) = preview.lock() else { return };
-            if let Some(w) = p.next.take() { if let Err(x) = p.gfx.load(w) { eprintln!("awall : {x}") } }
+            if let Some(w) = p.next.take() { if let Err(x) = p.gfx.load(w) { eprintln!("awall: {x}") } }
             let v = info.viewport_in_pixels();
             p.gfx.draw_in([v.left_px.max(0) as u32, v.from_bottom_px.max(0) as u32, v.width_px.max(1) as u32, v.height_px.max(1) as u32], clock);
         });
@@ -181,22 +181,22 @@ impl App {
     fn actions(&mut self, ui: &mut Ui, accent: Color32) {
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let applied = matches!(&self.origin, Origin::File(p) if Some(p) == self.current.as_ref()) && !self.modified;
-            let main = egui::Button::new(RichText::new(if applied { "Sur le bureau" } else { "Appliquer au bureau" }).color(if applied { DIM } else { BG }))
+            let main = egui::Button::new(RichText::new(if applied { "On the desktop" } else { "Set as wallpaper" }).color(if applied { DIM } else { BG }))
                 .fill(if applied { SURFACE } else { accent }).min_size(vec2(168.0, 34.0));
             if ui.add_enabled(!applied, main).clicked() { self.apply(ui.ctx()) }
             let saved = matches!(self.origin, Origin::File(_)) && !self.modified;
-            if ui.add_enabled(!saved, egui::Button::new("Enregistrer").min_size(vec2(0.0, 34.0))).clicked() {
-                self.note = match self.save(ui.ctx()) { Ok(_) => "Enregistré.".into(), Err(x) => x };
+            if ui.add_enabled(!saved, egui::Button::new("Save").min_size(vec2(0.0, 34.0))).clicked() {
+                self.note = match self.save(ui.ctx()) { Ok(_) => "Saved.".into(), Err(x) => x };
             }
-            if ui.add(egui::Button::new("Copier").min_size(vec2(0.0, 34.0))).on_hover_text("Copie l’ASCII, sans les couleurs").clicked() {
+            if ui.add(egui::Button::new("Copy").min_size(vec2(0.0, 34.0))).on_hover_text("Copies the ASCII, without its colors").clicked() {
                 ui.ctx().copy_text(forge::to_text(&self.project.grid));
-                self.note = "ASCII copié, sans les couleurs.".into();
+                self.note = "ASCII copied, without its colors.".into();
             }
-            if ui.add(egui::Button::new(if self.playing { "Pause" } else { "Lecture" }).min_size(vec2(0.0, 34.0))).clicked() { self.playing = !self.playing }
+            if ui.add(egui::Button::new(if self.playing { "Pause" } else { "Play" }).min_size(vec2(0.0, 34.0))).clicked() { self.playing = !self.playing }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                let edit = egui::TextEdit::singleline(&mut self.name).font(FontId::new(19.0, FontFamily::Name("titre".into()))).char_limit(50)
+                let edit = egui::TextEdit::singleline(&mut self.name).font(FontId::new(19.0, FontFamily::Name("title".into()))).char_limit(50)
                     .desired_width((ui.available_width() * 0.6).min(380.0)).frame(Frame::NONE.inner_margin(Margin::symmetric(0, 4)));
-                let r = ui.add(edit).on_hover_text("Nom du fond");
+                let r = ui.add(edit).on_hover_text("Wallpaper name");
                 if r.changed() { self.modified = true }
                 if r.has_focus() || r.hovered() { ui.painter().hline(r.rect.x_range(), r.rect.bottom(), Stroke::new(1.0, if r.has_focus() { accent } else { LINE })); }
                 ui.add_space(12.0);
@@ -218,12 +218,12 @@ impl App {
             ui.label(RichText::new(&self.advice).color(accent));
             ui.add_space(10.0);
         }
-        if wide(ui, "Nouvelle image…").clicked() { self.pick(ui.ctx()) }
+        if wide(ui, "New image…").clicked() { self.pick(ui.ctx()) }
         ui.add_space(4.0);
-        if wide(ui, "Coller de l’ASCII").clicked() { self.paste = Some(match &self.project.source { Source::Text(t) => t.clone(), _ => String::new() }) }
+        if wide(ui, "Paste ASCII").clicked() { self.paste = Some(match &self.project.source { Source::Text(t) => t.clone(), _ => String::new() }) }
         ui.add_space(18.0);
         if self.sure.as_ref().is_some_and(|(_, t)| t.elapsed() > Duration::from_secs(4)) { self.sure = None }
-        for (title, cards) in [("Tes fonds", &self.cards), ("Exemples", &self.examples)] {
+        for (title, cards) in [("Your wallpapers", &self.cards), ("Examples", &self.examples)] {
             if cards.is_empty() { continue }
             heading(ui, title);
             for c in cards {
@@ -233,7 +233,7 @@ impl App {
                 let h = (w * t.y / t.x).min(w * 0.6);
                 let (rect, r) = ui.allocate_exact_size(vec2(w, h), Sense::click());
                 let r = r.on_hover_cursor(egui::CursorIcon::PointingHand);
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Ouvrir {}", c.name)));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Open {}", c.name)));
                 let crop = (h / w) / (t.y / t.x);
                 egui::Image::new(&c.thumb).uv(Rect::from_min_max(Pos2::new(0.0, 0.5 - crop / 2.0), Pos2::new(1.0, 0.5 + crop / 2.0))).corner_radius(5).paint_at(ui, rect);
                 let edge = if on || r.has_focus() { Stroke::new(2.0, accent) } else if r.hovered() { Stroke::new(1.0, DIM) } else { Stroke::NONE };
@@ -244,9 +244,9 @@ impl App {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if let Origin::File(p) = &c.origin {
                             let sure = self.sure.as_ref().is_some_and(|(q, _)| q == p);
-                            let b = egui::Button::new(RichText::new(if sure { "Confirmer" } else { "Supprimer" }).size(11.5).color(if sure { TEXT } else { DIM })).frame(false);
+                            let b = egui::Button::new(RichText::new(if sure { "Confirm" } else { "Delete" }).size(11.5).color(if sure { TEXT } else { DIM })).frame(false);
                             if ui.add(b).clicked() { delete = Some((p.clone(), sure)) }
-                            if Some(p) == self.current.as_ref() { ui.label(RichText::new("à l’écran").size(11.5).color(accent)); }
+                            if Some(p) == self.current.as_ref() { ui.label(RichText::new("on screen").size(11.5).color(accent)); }
                         }
                         ui.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(&c.name).color(if on { TEXT } else { DIM })).truncate()));
                     });
@@ -271,58 +271,58 @@ impl App {
         ui.columns(3, |c| {
             for ui in c.iter_mut() { ui.spacing_mut().item_spacing.x = 6.0 }
             let ui = &mut c[0];
-            heading(ui, "Mouvement");
+            heading(ui, "Motion");
             chips(ui, forge::EFFECTS.iter().enumerate().map(|(i, n)| (i, *n)), &mut s.fx);
             ui.add_space(8.0);
-            slider(ui, "Force", &mut s.amt, 0.0..=100.0, 1.0, " %");
-            slider(ui, "Vitesse", &mut s.spd, 10.0..=300.0, 5.0, " %");
-            slider(ui, "Images par seconde", &mut s.fps, 4.0..=60.0, 1.0, "");
-            note(ui, RichText::new("15 suffisent souvent. Plus haut consomme plus.").size(11.5).color(DIM));
+            slider(ui, "Strength", &mut s.amt, 0.0..=100.0, 1.0, "%");
+            slider(ui, "Speed", &mut s.spd, 10.0..=300.0, 5.0, "%");
+            slider(ui, "Frames per second", &mut s.fps, 4.0..=60.0, 1.0, "");
+            note(ui, RichText::new("15 is usually enough. Higher uses more power.").size(11.5).color(DIM));
             ui.add_space(14.0);
-            heading(ui, "Écran OLED");
+            heading(ui, "OLED screen");
             let mut oled = s.oled;
-            if ui.checkbox(&mut oled, "Noir pur, pixels éteints").changed() { s.set_oled(oled) }
+            if ui.checkbox(&mut oled, "Pure black, pixels off").changed() { s.set_oled(oled) }
             if s.oled {
                 ui.add_space(6.0);
-                ui.add_enabled_ui(image, |ui| slider(ui, "Seuil de noir", &mut s.noir, 0.0..=60.0, 1.0, " %"));
-                note(ui, RichText::new(format!("Environ {:.0} % des pixels éteints.{}", self.dark * 100.0, if s.glow > 0.0 { " La lueur en rallume." } else { "" })).size(11.5).color(DIM));
+                ui.add_enabled_ui(image, |ui| slider(ui, "Black threshold", &mut s.black, 0.0..=60.0, 1.0, "%"));
+                note(ui, RichText::new(format!("About {:.0}% of pixels are off.{}", self.dark * 100.0, if s.glow > 0.0 { " The glow lights some of them." } else { "" })).size(11.5).color(DIM));
             }
 
             let ui = &mut c[1];
-            heading(ui, "Caractères");
+            heading(ui, "Characters");
             ui.add_enabled_ui(image, |ui| {
                 let mut set = s.set.clone();
                 chips(ui, forge::SETS.iter().map(|(n, _)| *n).chain([forge::CUSTOM]).map(|n| (n.to_string(), n)), &mut set);
                 s.set = set;
                 if s.set == forge::CUSTOM { ui.add(egui::TextEdit::singleline(&mut s.custom).char_limit(120).desired_width(f32::INFINITY)); }
                 ui.add_space(8.0);
-                slider(ui, "Finesse", &mut s.cols, 60.0..=640.0, 4.0, " colonnes");
+                slider(ui, "Detail", &mut s.cols, 60.0..=640.0, 4.0, " columns");
             });
             ui.add_enabled_ui(!ready, |ui| {
-                ui.label(RichText::new("Format d’écran").color(DIM));
+                ui.label(RichText::new("Screen format").color(DIM));
                 let mut ratio = s.ratio.clone();
-                chips(ui, [("ecran", "Ton écran"), ("1.7778", "16:9"), ("1.6", "16:10"), ("2.3333", "21:9"), ("3.5556", "32:9")].map(|(k, n)| (k.to_string(), n)).into_iter(), &mut ratio);
+                chips(ui, [("screen", "Your screen"), ("1.7778", "16:9"), ("1.6", "16:10"), ("2.3333", "21:9"), ("3.5556", "32:9")].map(|(k, n)| (k.to_string(), n)).into_iter(), &mut ratio);
                 s.ratio = ratio;
             });
             if ready {
                 ui.add_space(8.0);
-                note(ui, RichText::new("Ce fond n’a pas gardé son image. Son mouvement, sa lueur et son arrière-plan se règlent.").size(11.5).color(DIM));
+                note(ui, RichText::new("This wallpaper did not keep its image. You can still change its motion, glow and background.").size(11.5).color(DIM));
             }
 
             let ui = &mut c[2];
-            heading(ui, "Couleurs");
+            heading(ui, "Colors");
             ui.add_enabled_ui(!ready, |ui| palettes(ui, &mut s.pal));
             ui.add_space(8.0);
             ui.add_enabled_ui(image, |ui| {
-                slider(ui, "Contraste", &mut s.con, 50.0..=200.0, 1.0, " %");
-                slider(ui, "Luminosité", &mut s.lum, 50.0..=200.0, 1.0, " %");
+                slider(ui, "Contrast", &mut s.con, 50.0..=200.0, 1.0, "%");
+                slider(ui, "Brightness", &mut s.lum, 50.0..=200.0, 1.0, "%");
             });
-            slider(ui, "Lueur", &mut s.glow, 0.0..=100.0, 1.0, " %");
+            slider(ui, "Glow", &mut s.glow, 0.0..=100.0, 1.0, "%");
             ui.horizontal(|ui| {
                 let mut bg = forge::hex(&s.bg);
                 ui.add_enabled_ui(!s.oled, |ui| if ui.color_edit_button_srgb(&mut bg).changed() { s.bg = format!("#{:02x}{:02x}{:02x}", bg[0], bg[1], bg[2]) });
-                ui.label(RichText::new("Arrière-plan").color(DIM));
-                ui.add_enabled_ui(image, |ui| ui.checkbox(&mut s.inv, "Inverser"));
+                ui.label(RichText::new("Background").color(DIM));
+                ui.add_enabled_ui(image, |ui| ui.checkbox(&mut s.inv, "Invert"));
             });
         });
         if *s != before {
@@ -334,11 +334,11 @@ impl App {
 
     fn paste_box(&mut self, ui: &mut Ui) {
         let Some(mut text) = self.paste.take() else { return };
-        heading(ui, "Coller de l’ASCII");
+        heading(ui, "Paste ASCII");
         let h = (ui.available_height() - 60.0).max(80.0);
         let mut close = false;
         ScrollArea::both().id_salt("ascii").max_height(h).show(ui, |ui| {
-            let r = ui.add(egui::TextEdit::multiline(&mut text).code_editor().desired_rows(14).desired_width(f32::INFINITY).hint_text("Colle ton dessin ici, Ctrl+V"));
+            let r = ui.add(egui::TextEdit::multiline(&mut text).code_editor().desired_rows(14).desired_width(f32::INFINITY).hint_text("Paste your drawing here, Ctrl+V"));
             if text.is_empty() { r.request_focus() }
             if r.changed() && !text.trim().is_empty() {
                 let name = if matches!(self.project.source, Source::Text(_)) { self.name.clone() } else { "ASCII".into() };
@@ -346,21 +346,21 @@ impl App {
             }
         });
         ui.add_space(10.0);
-        if ui.button("Régler le mouvement et les couleurs").clicked() { close = true }
+        if ui.button("Adjust motion and colors").clicked() { close = true }
         if !close { self.paste = Some(text) }
     }
 
     fn title_bar(&self, ui: &mut Ui, rect: Rect) {
-        let drag = ui.interact(rect, ui.scope_id().with("barre"), Sense::click_and_drag());
+        let drag = ui.interact(rect, ui.scope_id().with("bar"), Sense::click_and_drag());
         let max = ui.input(|i| i.viewport().maximized.unwrap_or(false));
         if drag.double_clicked() { ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(!max)) }
         else if drag.drag_started() { ui.ctx().send_viewport_cmd(ViewportCommand::StartDrag) }
-        // Le logo : trois colonnes de carrés, du clair au dense.
+        // The logo: three columns of squares, from light to dense.
         for (x, size) in [(1.0, 1.5), (5.0, 3.0), (11.5, 5.0)] {
             for y in [-6.0, 0.0, 6.0] { ui.painter().rect_filled(Rect::from_center_size(rect.left_center() + vec2(GAP + x, y), vec2(size, size)), 0.0, TEXT); }
         }
-        ui.painter().text(rect.left_center() + vec2(GAP + 24.0, 0.0), Align2::LEFT_CENTER, "awall", FontId::new(14.0, FontFamily::Name("titre".into())), TEXT);
-        for (i, name) in ["Fermer", "Agrandir", "Réduire"].into_iter().enumerate() {
+        ui.painter().text(rect.left_center() + vec2(GAP + 24.0, 0.0), Align2::LEFT_CENTER, "awall", FontId::new(14.0, FontFamily::Name("title".into())), TEXT);
+        for (i, name) in ["Close", "Maximize", "Minimize"].into_iter().enumerate() {
             let r = Rect::from_center_size(rect.right_center() - vec2(26.0 + i as f32 * 34.0, 0.0), vec2(26.0, 26.0));
             let b = ui.interact(r, ui.scope_id().with(name), Sense::click());
             b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, name));
@@ -396,7 +396,7 @@ impl eframe::App for App {
             let r = m.x / m.y;
             if (r - self.screen).abs() > 0.01 {
                 self.screen = r;
-                // Un fond déjà enregistré garde sa grille tant qu'on n'y touche pas.
+                // A saved wallpaper keeps its grid until it is edited.
                 if !matches!(self.origin, Origin::File(_)) { self.rebuild = true }
             }
         }
@@ -430,11 +430,11 @@ impl eframe::App for App {
         let body = Rect::from_min_max(Pos2::new(row.left(), row.bottom() + 13.0), full.max - vec2(GAP, 0.0));
         let left = Rect::from_min_size(body.min, vec2(SIDE, body.height()));
         let right = Rect::from_min_max(Pos2::new(left.right() + GAP * 1.5, body.top()), body.max);
-        ui.scope_builder(UiBuilder::new().id_salt("gauche").max_rect(left), |ui| {
-            ScrollArea::vertical().id_salt("fonds").auto_shrink(false).show(ui, |ui| Frame::NONE.inner_margin(Margin { left: 3, right: 12, top: 18, bottom: 18 }).show(ui, |ui| self.library(ui, accent)));
+        ui.scope_builder(UiBuilder::new().id_salt("left").max_rect(left), |ui| {
+            ScrollArea::vertical().id_salt("walls").auto_shrink(false).show(ui, |ui| Frame::NONE.inner_margin(Margin { left: 3, right: 12, top: 18, bottom: 18 }).show(ui, |ui| self.library(ui, accent)));
         });
-        ui.scope_builder(UiBuilder::new().id_salt("droite").max_rect(right), |ui| {
-            ScrollArea::vertical().id_salt("reglages").auto_shrink(false).show(ui, |ui| Frame::NONE.inner_margin(Margin { left: 0, right: 12, top: 18, bottom: 18 }).show(ui, |ui| {
+        ui.scope_builder(UiBuilder::new().id_salt("right").max_rect(right), |ui| {
+            ScrollArea::vertical().id_salt("settings").auto_shrink(false).show(ui, |ui| Frame::NONE.inner_margin(Margin { left: 0, right: 12, top: 18, bottom: 18 }).show(ui, |ui| {
                 if self.paste.is_some() { self.paste_box(ui) } else { self.settings(ui) }
             }));
         });
@@ -445,7 +445,7 @@ impl eframe::App for App {
     }
 }
 
-/// Sans bordure système, la fenêtre se redimensionne par ses bords.
+/// Without a system frame, the window is resized from its edges.
 fn edges(ctx: &egui::Context, full: Rect) {
     use egui::{CursorIcon as C, ResizeDirection as D};
     let Some(p) = ctx.input(|i| i.pointer.latest_pos()) else { return };
@@ -479,7 +479,7 @@ fn card(ctx: &egui::Context, origin: Origin, name: &str, w: &Wall) -> Card {
     Card { origin, name: name.into(), thumb: ctx.load_texture(name, img, egui::TextureOptions::LINEAR) }
 }
 
-/// Couleur dominante du fond affiché, éclaircie pour rester lisible sur le noir.
+/// Main color of the wallpaper shown, lightened to stay readable on black.
 fn accent(g: &Grid) -> Color32 {
     let lum = g.tint[0] * 0.3 + g.tint[1] * 0.59 + g.tint[2] * 0.11;
     let k = ((0.72 - lum) / (1.0 - lum).max(0.01)).clamp(0.0, 1.0);
@@ -488,7 +488,7 @@ fn accent(g: &Grid) -> Color32 {
 }
 
 fn heading(ui: &mut Ui, t: &str) {
-    ui.label(RichText::new(t).font(FontId::new(13.0, FontFamily::Name("titre".into()))).color(TEXT));
+    ui.label(RichText::new(t).font(FontId::new(13.0, FontFamily::Name("title".into()))).color(TEXT));
     ui.add_space(6.0);
 }
 
@@ -543,9 +543,9 @@ fn palettes(ui: &mut Ui, value: &mut String) {
 
 fn style(ctx: &egui::Context) {
     let mut fonts = egui::FontDefinitions::empty();
-    fonts.font_data.insert("texte".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/UbuntuSansMono.ttf"))));
-    fonts.font_data.insert("gras".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/DejaVuSansMono-Bold.ttf"))));
-    for (family, order) in [(FontFamily::Proportional, ["texte", "gras"]), (FontFamily::Monospace, ["gras", "texte"]), (FontFamily::Name("titre".into()), ["gras", "texte"])] {
+    fonts.font_data.insert("text".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/UbuntuSansMono.ttf"))));
+    fonts.font_data.insert("bold".into(), Arc::new(egui::FontData::from_static(include_bytes!("../assets/DejaVuSansMono-Bold.ttf"))));
+    for (family, order) in [(FontFamily::Proportional, ["text", "bold"]), (FontFamily::Monospace, ["bold", "text"]), (FontFamily::Name("title".into()), ["bold", "text"])] {
         fonts.families.insert(family, order.map(String::from).to_vec());
     }
     ctx.set_fonts(fonts);
@@ -565,7 +565,7 @@ fn style(ctx: &egui::Context) {
         for (w, fill, text) in [(&mut v.widgets.noninteractive, BG, TEXT), (&mut v.widgets.inactive, SURFACE, TEXT), (&mut v.widgets.hovered, RAISED, TEXT), (&mut v.widgets.active, LINE, TEXT), (&mut v.widgets.open, RAISED, TEXT)] {
             (w.bg_fill, w.weak_bg_fill, w.fg_stroke, w.bg_stroke, w.corner_radius, w.expansion) = (fill, fill, Stroke::new(1.0, text), Stroke::NONE, CornerRadius::same(6), 0.0);
         }
-        // Rail et poignée des curseurs, repère de focus au clavier.
+        // Slider rail and handle, keyboard focus mark.
         v.widgets.inactive.bg_fill = LINE;
         v.widgets.hovered.bg_stroke = Stroke::new(1.0, LINE);
         v.widgets.active.bg_stroke = Stroke::new(1.0, DIM);

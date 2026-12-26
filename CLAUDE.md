@@ -1,56 +1,61 @@
-# awall : fonds d'écran ASCII animés
+# awall: animated ASCII wallpapers
 
-But : un fond d'écran animé en ASCII, joli et beaucoup plus léger qu'une vidéo ou un navigateur.
-Répondre en français. Code simple, peu de dépendances.
+Goal: an animated ASCII wallpaper that looks good and is much lighter than a video or a browser.
+Talk to the user in French. Everything in the repository and in the product is in English. Simple code, few dependencies.
 
-## Machine cible
-Ubuntu, GNOME Shell 50.1, Wayland, GPU Intel Lunar Lake (pilote xe), écran 32:9.
+## Target machine
+Ubuntu, GNOME Shell 50.1, Wayland, Intel Lunar Lake GPU (xe driver), 32:9 screen.
 
-## État
-- `src/app.rs` : application (eframe/egui), ouverte par `awall` sans argument. Aperçu dessiné par `gfx.rs`. `src/forge.rs` : image ou ASCII -> grille, fichiers `.awall` (JSON avec réglages et image source), lit aussi les `.html` de l'ancien éditeur web, supprimé. Mode OLED par défaut : fond `#000000`, sans lueur, seuil de noir.
-- `src/` : moteur Rust (winit, glutin, glow). `view.rs` fenêtre et cadence, `gfx.rs` rendu, `control.rs` socket et fond courant, `wall.rs` lecture du JSON `const D={...}`.
-- `src/install.rs` : `awall install`, détection du système, extension et icône embarquées. Une nouvelle version de l'extension demande une reconnexion.
-- `assets/cell.frag` puis `assets/wall.frag` : animation par caractère dans une petite texture, puis dessin de l'écran. Écrits en GLSL ES 2, traduits en GLSL 3.30 par `gfx.rs` pour l'application.
-- `extension/` : extension GNOME 50. Lance `awall desktop`, met sa fenêtre en type bureau, en pose une copie dans la vue d'ensemble et sur les autres écrans, fige l'animation si le bureau est couvert ou sur batterie.
-- `mesure.py` : compare repos / awall / navigateur.
+## State
+- `src/app.rs`: application (eframe/egui), opened by `awall` without arguments. Preview drawn by `gfx.rs`. `src/forge.rs`: image or ASCII to grid, `.awall` files (JSON with settings and source image), also reads the `.html` files of the former web editor, now removed. OLED mode by default: `#000000` background, no glow, black threshold.
+- `src/`: Rust engine (winit, glutin, glow). `view.rs` window and pace, `gfx.rs` rendering, `control.rs` socket and current wallpaper, `wall.rs` reads the `const D={...}` JSON.
+- `src/install.rs`: `awall install`, system detection, embedded extension and icon. A new version of the extension needs a new login.
+- `assets/cell.frag` then `assets/wall.frag`: per-character animation in a small texture, then drawing of the screen. Written in GLSL ES 2, translated to GLSL 3.30 by `gfx.rs` for the application.
+- `extension/`: GNOME 50 extension. Starts `awall desktop`, makes its window a desktop window, puts a copy in the overview and on the other monitors, freezes the animation when the desktop is covered or on battery.
+- `measure.py`: compares idle / awall / browser.
 
-Fichiers de l'utilisateur : fonds dans `~/.local/share/awall/fonds`, fond courant dans `~/.local/state/awall/courant`, socket `$XDG_RUNTIME_DIR/awall.sock`.
+User files: wallpapers in `~/.local/share/awall/walls`, current wallpaper in `~/.local/state/awall/current`, socket `$XDG_RUNTIME_DIR/awall.sock`.
 
-Format : grille RGBA `cols x rows`, rgb = couleur, a = rang du caractère dans `chars` (trié par densité d'encre).
-`fixe` = ASCII collé : les lettres ne changent pas, seules les couleurs s'animent.
+Format: RGBA grid `cols x rows`, rgb = color, a = rank of the character in `chars` (sorted by ink density).
+`fixed` = pasted ASCII: letters do not change, only colors move. The shaders call it `still`, `fixed` is reserved in GLSL.
 
-## Mesures
-Session GNOME isolée sans écran, 5120 x 1440, 15 images/s, 23/12/2026. À refaire dans la vraie session.
-|                                   | awall GPU | gnome-shell GPU | gnome-shell CPU |
-|-----------------------------------|-----------|-----------------|-----------------|
-| fond éteint                       | -         | 0,0             | 0,4             |
-| fond allumé                       | 2,3       | 2,8             | 1,9             |
-| avec blur-my-shell et ubuntu-dock | 2,3       | 13,6            | 4,2             |
+## Compatibility with 0.1.0
+0.1.0 was in French. `control::migrate` moves its folder, `forge::english` and the serde aliases read its files, and the GSettings schema keeps its two old keys.
+After an update the old extension code stays loaded until the next login and reads the schema again at every unlock: never remove or rename a key in the same release that stops using it.
 
-awall : CPU 0,5 à 0,7 %, RAM PSS 31 Mo, GPU 0 quand le bureau est couvert.
-Le surcoût vient du flou du dock par blur-my-shell, recalculé à chaque image. Chacune des deux extensions sans l'autre reste à 2,8 %.
-Ancienne mesure face à Chrome, vraie session, avant le rendu en deux passes : CPU 0,7 contre 14,6 %, RAM 61 contre 503 Mo, GPU 8,4 contre 12,0 %.
+## Measurements
+Isolated headless GNOME session, 5120 x 1440, 15 frames/s, 2026-12-23. To redo in the real session.
+|                                    | awall GPU | gnome-shell GPU | gnome-shell CPU |
+|------------------------------------|-----------|-----------------|-----------------|
+| wallpaper off                      | -         | 0.0             | 0.4             |
+| wallpaper on                       | 2.3       | 2.8             | 1.9             |
+| with blur-my-shell and ubuntu-dock | 2.3       | 13.6            | 4.2             |
+
+awall: CPU 0.5 to 0.7%, RAM PSS 31 MB, GPU 0 when the desktop is covered.
+The extra cost comes from the dock blur of blur-my-shell, recomputed on every frame. Either extension without the other stays at 2.8%.
+Older comparison with Chrome, real session, before two-pass rendering: CPU 0.7 vs 14.6%, RAM 61 vs 503 MB, GPU 8.4 vs 12.0%.
 
 ## Extension
-Code original : `~/gnome-ext-hanabi` est sous GPL-3.0, ne rien en copier.
+Original code: `~/gnome-ext-hanabi` is GPL-3.0, copy nothing from it.
 
-Sécurité : l'extension tourne dans le processus de GNOME Shell, une erreur peut casser la session.
-- Tester d'abord dans une session isolée : `dbus-run-session gnome-shell --headless --virtual-monitor 5120x1440 --wayland-display wl-iso`, avec des `XDG_*` à part. `--devkit` demande `mutter-devkit`, absent ici.
-- Demander avant d'installer ou d'activer l'extension dans la vraie session.
-- Secours depuis une console (Ctrl+Alt+F3) : `gnome-extensions disable <uuid>`.
+Safety: the extension runs inside the GNOME Shell process, an error can break the session.
+- Test in an isolated session first: `dbus-run-session gnome-shell --headless --virtual-monitor 5120x1440 --wayland-display wl-iso`, with separate `XDG_*`. `--devkit` needs `mutter-devkit`, missing here.
+- Ask before installing or enabling the extension in the real session.
+- Rescue from a console (Ctrl+Alt+F3): `gnome-extensions disable <uuid>`.
+- Never run `gnome-extensions disable` then `enable` on a running extension: disabling waits for the other extensions to restart, and GNOME drops an `enable` received meanwhile. The installer restarts the engine process instead.
 
 ## Release
-Release Please tient une PR de version à jour d'après les commits conventionnels ; la merger publie. Ne pas changer `version` à la main. `.github/workflows/release.yml` compile sur Ubuntu 22.04 (glibc ancienne) et publie le binaire, sa somme SHA-256 et `install.sh`.
+Release Please keeps a version pull request up to date from the conventional commits; merging it publishes. Do not change `version` by hand. `.github/workflows/release.yml` builds on Ubuntu 22.04 (old glibc) and publishes the binary, its SHA-256 sum and `install.sh`.
 
-## Ensuite
-- macOS : fenêtre au niveau du bureau, socket hors de XDG_RUNTIME_DIR, `view.rs` et `glutin` sans Wayland. Les shaders ont déjà leur version OpenGL 3.3.
-- `layer-shell` pour Hyprland, Sway et KDE.
-- Perte du contexte GL : le moteur s'arrête et l'extension le relance. Pas encore vérifié avec une vraie mise en veille.
+## Next
+- macOS: window at desktop level, socket outside XDG_RUNTIME_DIR, `view.rs` and `glutin` without Wayland. The shaders already have their OpenGL 3.3 version.
+- `layer-shell` for Hyprland, Sway and KDE.
+- GL context loss: the engine stops and the extension starts it again. Not checked yet with a real suspend.
 
-## Commandes
+## Commands
     cargo build --release && cargo test
-    ./target/release/awall install                            # installe et active la version compilée
-    awall                                                     # application
-    ./target/release/awall fonds/meduse.html --fullscreen     # Échap pour quitter
-    ./target/release/awall fonds/cote.html --duration 3 --capture /tmp/x.ppm
-    python3 mesure.py fonds/meduse.html                       # 50 s, ne rien toucher
+    ./target/release/awall install                               # install and turn on the version you built
+    awall                                                        # application
+    ./target/release/awall walls/jellyfish.html --fullscreen     # Esc to quit
+    ./target/release/awall walls/coast.html --duration 3 --capture /tmp/x.ppm
+    python3 measure.py walls/jellyfish.html                      # 50 s, do not touch anything

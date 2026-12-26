@@ -1,7 +1,7 @@
 {
   "uuid": "awall@neysixx.github.io",
   "name": "awall",
-  "description": "Fond d'écran ASCII animé, dessiné par le moteur natif awall.",
+  "description": "Animated ASCII wallpaper, drawn by the native awall engine.",
   "shell-version": [
     "50"
   ],

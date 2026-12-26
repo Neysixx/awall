@@ -2,7 +2,7 @@
 name = "awall"
 version = "0.1.0"
 edition = "2021"
-description = "Fonds d'écran ASCII animés, moteur natif"
+description = "Animated ASCII wallpapers, native engine"
 
 [dependencies]
 winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "rwh_06"] }
@@ -10,7 +10,7 @@ glutin = { version = "0.32", default-features = false, features = ["egl", "wayla
 glutin-winit = { version = "0.5", default-features = false, features = ["egl", "wayland"] }
 glow = "0.17"
 eframe = { version = "0.38", default-features = false, features = ["glow", "wayland"] }
-# Active le vrai presse-papiers dans eframe.
+# Turns on the real clipboard in eframe.
 egui-winit = { version = "0.38", default-features = false, features = ["clipboard"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }

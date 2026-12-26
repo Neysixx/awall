@@ -2,42 +2,42 @@
 
 <img src="logo/awall.svg" width="96" alt="">
 
-Fonds d'écran ASCII animés. Un seul binaire en Rust : l'application, le moteur et l'intégration au bureau.
+Animated ASCII wallpapers. A single Rust binary: the application, the engine and the desktop integration.
 
-## Installer
+## Install
 
     curl -fsSL https://github.com/Neysixx/awall/releases/latest/download/install.sh | sh
 
-La même commande met à jour. L'installation reconnaît le système :
+The same command updates. The installer detects the system:
 
-| Système | Application | Fond derrière les icônes |
+| System | Application | Wallpaper behind the icons |
 |---|---|---|
-| GNOME 50, Wayland | oui | oui, après une déconnexion la première fois |
-| Autre bureau Linux sous Wayland | oui | pas encore |
-| macOS | pas encore | pas encore |
+| GNOME 50, Wayland | yes | yes, after logging out once the first time |
+| Other Linux desktop on Wayland | yes | not yet |
+| macOS | not yet | not yet |
 
-## Utiliser
+## Use
 
-    awall                    # ouvre l'application
-    awall set mon-fond.awall # change de fond
-    awall pause              # fige, puis awall resume
-    awall mon-fond.awall     # montre un fond dans une fenêtre
+    awall                         # open the application
+    awall set my-wallpaper.awall  # change the wallpaper
+    awall pause                   # freeze, then awall resume
+    awall my-wallpaper.awall      # show a wallpaper in a window
 
-L'animation s'arrête seule quand des fenêtres couvrent le bureau, et sur batterie (réglable dans les réglages rapides).
-Le mode OLED, actif par défaut, éteint les pixels sombres.
+The animation stops on its own when windows cover the desktop, and on battery (see the quick settings menu).
+OLED mode, on by default, turns dark pixels off.
 
-En cas de problème, depuis une console (Ctrl+Alt+F3) : `gnome-extensions disable awall@neysixx.github.io`
+If something goes wrong, from a console (Ctrl+Alt+F3): `gnome-extensions disable awall@neysixx.github.io`
 
-## Développer
+## Develop
 
     cargo build --release && cargo test
-    ./target/release/awall install        # installe la version compilée
-    python3 mesure.py fonds/meduse.html   # compare avec un navigateur, 50 s
+    ./target/release/awall install             # install the version you built
+    python3 measure.py walls/jellyfish.html    # compare with a browser, 50 s
 
-- `src/` : application, moteur, commandes et installation
-- `assets/` : shaders, polices et images d'exemple
-- `extension/` : intégration à GNOME Shell
+- `src/`: application, engine, commands and installer
+- `assets/`: shaders, fonts and example images
+- `extension/`: GNOME Shell integration
 
-Publier : merger la PR ouverte par Release Please. GitHub crée la version et y joint le binaire.
+To publish, merge the pull request opened by Release Please. GitHub creates the release and attaches the binary.
 
-Polices intégrées : DejaVu Sans Mono Bold (licence DejaVu / Bitstream Vera) et Ubuntu Sans Mono (`assets/UbuntuSansMono-LICENCE.txt`).
+Built-in fonts: DejaVu Sans Mono Bold (DejaVu / Bitstream Vera license) and Ubuntu Sans Mono (`assets/UbuntuSansMono-LICENSE.txt`).

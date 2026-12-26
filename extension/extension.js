@@ -17,13 +17,13 @@ const UPOWER = `<node><interface name="org.freedesktop.UPower">
 const Toggle = GObject.registerClass(
 class AwallToggle extends QuickSettings.QuickMenuToggle {
     _init(settings, configure) {
-        super._init({title: 'Fond ASCII', iconName: 'preferences-desktop-wallpaper-symbolic', toggleMode: true});
-        settings.bind('actif', this, 'checked', Gio.SettingsBindFlags.DEFAULT);
-        this.menu.setHeader('preferences-desktop-wallpaper-symbolic', 'Fond ASCII');
-        const battery = new PopupMenu.PopupSwitchMenuItem('Figer sur batterie', settings.get_boolean('pause-batterie'));
-        battery.connect('toggled', (_item, on) => settings.set_boolean('pause-batterie', on));
+        super._init({title: 'awall', iconName: 'preferences-desktop-wallpaper-symbolic', toggleMode: true});
+        settings.bind('enabled', this, 'checked', Gio.SettingsBindFlags.DEFAULT);
+        this.menu.setHeader('preferences-desktop-wallpaper-symbolic', 'ASCII wallpaper');
+        const battery = new PopupMenu.PopupSwitchMenuItem('Freeze on battery', settings.get_boolean('pause-on-battery'));
+        battery.connect('toggled', (_item, on) => settings.set_boolean('pause-on-battery', on));
         this.menu.addMenuItem(battery);
-        this.menu.addAction('Configurer…', configure);
+        this.menu.addAction('Settings…', configure);
     }
 });
 
@@ -71,9 +71,9 @@ export default class AwallExtension extends Extension {
     }
 
     _sync() {
-        const onBattery = this._settings.get_boolean('pause-batterie') && !!this._power?.OnBattery;
+        const onBattery = this._settings.get_boolean('pause-on-battery') && !!this._power?.OnBattery;
         this._engine.freeze(this._covered || onBattery);
-        if (this._settings.get_boolean('actif'))
+        if (this._settings.get_boolean('enabled'))
             this._engine.start();
         else
             this._engine.stop();

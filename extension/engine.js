@@ -8,7 +8,7 @@ const RETRY_MS = 2000;
 const MAX_CRASHES = 5;
 const CRASH_WINDOW_US = 120 * GLib.USEC_PER_SEC;
 
-/** Le processus awall : lancement, fenêtre de bureau, relance limitée. */
+/** The awall process: start, desktop window, limited restarts. */
 export class Engine {
     constructor(backgrounds) {
         this._backgrounds = backgrounds;
@@ -26,7 +26,7 @@ export class Engine {
             return;
         const binary = this._binary();
         if (!binary) {
-            Main.notifyError('awall', 'Le moteur awall est introuvable. Relance « awall install ».');
+            Main.notifyError('awall', 'The awall engine was not found. Run “awall install” again.');
             return;
         }
         let process;
@@ -35,7 +35,7 @@ export class Engine {
             this._client = Meta.WaylandClient.new_subprocess(global.context, launcher, [binary, 'desktop']);
             process = this._process = this._client.get_subprocess();
         } catch (e) {
-            console.error(`awall : ${e.message}`);
+            console.error(`awall: ${e.message}`);
             this._client = null;
             this._crashed();
             return;
@@ -47,7 +47,7 @@ export class Engine {
         Main.layoutManager.connectObject('monitors-changed', () => this._place(), this);
         this._send();
         process.wait_async(null, () => {
-            // stop() a déjà tout rangé si l'arrêt est voulu.
+            // stop() already cleaned up if this was intended.
             if (this._process !== process)
                 return;
             this._release();
@@ -82,7 +82,7 @@ export class Engine {
         try {
             this._process?.get_stdin_pipe().write_all(this._frozen ? 'hide\n' : 'show\n', null);
         } catch (e) {
-            console.warn(`awall : ${e.message}`);
+            console.warn(`awall: ${e.message}`);
         }
     }
 
@@ -98,7 +98,7 @@ export class Engine {
         const now = GLib.get_monotonic_time();
         this._crashes = [...this._crashes.filter(t => now - t < CRASH_WINDOW_US), now];
         if (this._crashes.length >= MAX_CRASHES) {
-            Main.notifyError('awall', "Le fond animé s'est arrêté plusieurs fois de suite. Désactive puis réactive-le pour réessayer.");
+            Main.notifyError('awall', 'The animated wallpaper stopped several times in a row. Turn it off and on again to retry.');
             return;
         }
         this._retry = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RETRY_MS, () => {
@@ -108,7 +108,7 @@ export class Engine {
         });
     }
 
-    /** Une fenêtre de type bureau reste sous les autres, hors du dock, d'Alt+Tab et de la vue d'ensemble. */
+    /** A desktop window stays below the others, out of the dock, Alt+Tab and the overview. */
     _adopt(window) {
         this._window = window;
         window.set_type(Meta.WindowType.DESKTOP);
@@ -128,7 +128,7 @@ export class Engine {
         const monitors = Main.layoutManager.monitors;
         if (!actor || !monitors.length)
             return;
-        // Un seul rendu, à la taille du plus grand écran ; les autres en montrent une copie.
+        // A single render, at the size of the largest monitor; the others show a copy.
         const m = monitors.reduce((a, b) => b.width * b.height > a.width * a.height ? b : a);
         this._window.move_resize_frame(false, m.x, m.y, m.width, m.height);
         this._window.lower();

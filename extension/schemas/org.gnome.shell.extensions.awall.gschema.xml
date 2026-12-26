@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="org.gnome.shell.extensions.awall" path="/org/gnome/shell/extensions/awall/">
+    <key name="enabled" type="b">
+      <default>true</default>
+      <summary>Show the animated wallpaper</summary>
+    </key>
+    <key name="pause-on-battery" type="b">
+      <default>true</default>
+      <summary>Freeze the animation on battery</summary>
+    </key>
+    <!-- Names used by 0.1.0. Its code stays loaded until the next login and reads
+         this schema again at every unlock: a missing key would break it. -->
     <key name="actif" type="b">
       <default>true</default>
-      <summary>Afficher le fond animé</summary>
     </key>
     <key name="pause-batterie" type="b">
       <default>true</default>
-      <summary>Figer l'animation sur batterie</summary>
     </key>
   </schema>
 </schemalist>
