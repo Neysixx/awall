@@ -35,7 +35,17 @@ Isolated headless GNOME session, 5120 x 1440, 15 frames/s, 2026-12-23. To redo i
 
 With `fine`, 30 frames/s, full screen window, 2026-12-26: GPU 4.4% (3.1% without), CPU 1.3%, PSS 24 MB.
 awall: CPU 0.5 to 0.7%, RAM PSS 31 MB, GPU 0 when the desktop is covered.
-The extra cost comes from the dock blur of blur-my-shell, recomputed on every frame. Either extension without the other stays at 2.8%.
+The extra cost comes from the dynamic blur of blur-my-shell, on the panel and on the dock, recomputed on every frame.
+
+Blur my Shell 81, isolated session, 60 frames/s, 2026-12-26. The GPU clock varies, so gnome-shell GPU is given relative to the awall engine GPU in the same run.
+|                                  | gnome-shell / engine GPU | gnome-shell CPU |
+|----------------------------------|--------------------------|-----------------|
+| no blur                          | 0.89                     | 7 to 9          |
+| dynamic blur, panel and dock     | 1.09                     | 24              |
+| static blur, still source        | 0.89                     | 11 to 14        |
+| static blur, 0.3.0 (live source) | 7.6                      | 28              |
+
+Blur my Shell is optional: `backgrounds.js` only recognizes the name of its blur sources (`bms-…-source`) and gives them a still image. The engine changes its window title when the wallpaper or its size changes, and the extension then renews that image.
 Older comparison with Chrome, real session, before two-pass rendering: CPU 0.7 vs 14.6%, RAM 61 vs 503 MB, GPU 8.4 vs 12.0%.
 
 ## Extension

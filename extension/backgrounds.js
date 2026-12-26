@@ -1,11 +1,19 @@
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
 import {InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {BackgroundManager} from 'resource:///org/gnome/shell/ui/background.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+
+/** Time for the compositor to show the frame that the engine has just announced. */
+const SETTLE_MS = 200;
+
+/** Blur my Shell gives this name to what it blurs once and keeps. A live copy would make it blur every frame. */
+const BLUR_SOURCE = /^bms-.*-source$/;
 
 /** Rounds the corners as GNOME does for its own background in the overview. */
 const Round = GObject.registerClass(
@@ -32,13 +40,13 @@ class AwallRound extends Shell.GLSLEffect {
     }
 });
 
-/** Copy of the engine window, enlarged to cover all the space without distortion. */
+/** Live or still copy of the engine window, enlarged to cover all the space without distortion. */
 const Cover = GObject.registerClass(
 class AwallCover extends Clutter.Actor {
-    _init(source, background) {
+    _init(source, background, copy) {
         super._init({clip_to_allocation: true, x_expand: true, y_expand: true});
         this._source = source;
-        this.add_child(new Clutter.Clone({source}));
+        this.add_child(copy);
         this._monitor = background.monitor;
         const content = this._content = background.content;
         this._round = new Round({enabled: false});
@@ -91,6 +99,8 @@ export class Backgrounds {
     constructor() {
         this._covers = new Map();
         this._source = null;
+        this._still = null;
+        this._timer = 0;
         this._injections = new InjectionManager();
         const track = (actor, container) => this._track(actor, container);
         this._injections.overrideMethod(BackgroundManager.prototype, '_createBackgroundActor', original => function (...args) {
@@ -99,15 +109,51 @@ export class Backgrounds {
             return actor;
         });
         Main.layoutManager._updateBackgrounds();
+        this._trackBlurs(global.stage);
     }
 
     setSource(source, monitor = -1) {
         if (this._source === source && this._monitor === monitor)
             return;
+        if (this._source !== source)
+            this._forget();
         this._source = source;
         this._monitor = monitor;
         for (const actor of this._covers.keys())
             this._cover(actor);
+    }
+
+    /** The engine shows another wallpaper, or the same one at another size. */
+    refresh() {
+        this._forget();
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SETTLE_MS, () => {
+            this._timer = 0;
+            for (const {blurred, cover} of this._covers.values()) {
+                if (!blurred || !cover)
+                    continue;
+                cover.get_first_child().content = this._snapshot();
+                // Unlike a clone, an image does not follow the size of the window.
+                cover.queue_relayout();
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _forget() {
+        if (this._timer)
+            GLib.source_remove(this._timer);
+        this._timer = 0;
+        this._still = null;
+    }
+
+    /** One image shared by all the blurs, null until the engine has drawn. */
+    _snapshot() {
+        try {
+            this._still ??= this._source.paint_to_content(null);
+        } catch (e) {
+            console.warn(`awall: ${e.message}`);
+        }
+        return this._still;
     }
 
     destroy() {
@@ -118,8 +164,23 @@ export class Backgrounds {
         this._covers.clear();
     }
 
+    /** Blurs made before this extension started: nothing recreates them. */
+    _trackBlurs(parent) {
+        const blurs = BLUR_SOURCE.test(parent.name ?? '');
+        for (const actor of parent.get_children()) {
+            if (blurs && actor instanceof Meta.BackgroundActor)
+                this._track(actor, parent);
+            else
+                this._trackBlurs(actor);
+        }
+    }
+
     _track(actor, container) {
-        this._covers.set(actor, {desktop: container === Main.layoutManager._backgroundGroup, cover: null});
+        this._covers.set(actor, {
+            desktop: container === Main.layoutManager._backgroundGroup,
+            blurred: BLUR_SOURCE.test(container.name ?? ''),
+            cover: null,
+        });
         actor.connectObject('destroy', () => this._covers.delete(actor), this);
         this._cover(actor);
     }
@@ -130,7 +191,10 @@ export class Backgrounds {
         entry.cover = null;
         if (!this._source || (entry.desktop && actor.monitor === this._monitor))
             return;
-        entry.cover = new Cover(this._source, actor);
+        const copy = entry.blurred
+            ? new Clutter.Actor({content: this._snapshot()})
+            : new Clutter.Clone({source: this._source});
+        entry.cover = new Cover(this._source, actor, copy);
         actor.layout_manager = new Clutter.BinLayout();
         actor.add_child(entry.cover);
     }

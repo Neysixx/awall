@@ -15,8 +15,11 @@
 - [x] An update no longer leaves the wallpaper turned off, and repairs one that is
 - [x] Update from 0.1.0 tested in an isolated session
 
+## Blur my Shell
+- [x] Still image for its static blur, renewed when the wallpaper or its size changes
+- [x] Tested: both load orders, engine crash, awall off and on, frozen, two monitors, overview, Blur my Shell absent
+
 ## Open
 - [ ] Real session: file picker, trash, suspend, lock and battery
-- [ ] Cost of blur-my-shell with the animated wallpaper (about 11 GPU points)
 - [ ] macOS port, to test on a Mac
 - [ ] `layer-shell` for Hyprland, Sway and KDE

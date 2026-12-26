@@ -116,6 +116,7 @@ export class Engine {
         window.connectObject(
             'raised', () => window.lower(),
             'shown', () => this._place(),
+            'notify::title', () => this._backgrounds.refresh(),
             'unmanaging', () => {
                 this._backgrounds.setSource(null);
                 this._window = null;

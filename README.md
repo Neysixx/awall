@@ -106,7 +106,9 @@ Intel Lunar Lake laptop, 5120 x 1440, 15 frames per second:
 
 This comparison dates from an early version. The engine has since moved to the two-step rendering described above: in a test session on the same machine, a detailed image at 30 frames per second takes 4.4% of the GPU, 1.3% of a core and 24 MB. It uses no GPU at all while windows cover the desktop.
 
-GNOME also has to redraw the desktop for each frame. That is cheap on its own (2.8% of the GPU), but extensions that blur the dock or the top bar, such as Blur my Shell, recompute their blur every time and can cost more than awall itself (13.6% in the same test).
+GNOME also has to redraw the desktop for each frame. That is cheap on its own (2.8% of the GPU), but extensions that blur the dock or the top bar can recompute their blur every time and cost more than awall itself (13.6% in the same test).
+
+awall needs no other extension. If you do use Blur my Shell, keep the static blur for the panel and the dock: awall gives it a still image of the wallpaper, so the blur is computed once and adds no measurable GPU load. The dynamic blur is recomputed on every frame.
 
 Measure on your own machine: `python3 measure.py walls/jellyfish.html`
 

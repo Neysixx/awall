@@ -39,7 +39,7 @@ pub fn run(opts: Options, wall: Wall) -> Result<(), String> {
     if opts.desktop { control::listen(el.create_proxy())? }
     let now = Instant::now();
     let mut app = App { period: period(&opts, &wall), speed: wall.spd, opts, wall: Some(wall), live: None,
-        clock: 0.0, last: now, next: now, end: None, occluded: false, covered: false, paused: false, error: None };
+        clock: 0.0, last: now, next: now, end: None, occluded: false, covered: false, paused: false, changed: true, changes: 0, error: None };
     el.run_app(&mut app).map_err(|x| x.to_string())?;
     app.error.map_or(Ok(()), Err)
 }
@@ -66,6 +66,9 @@ struct App {
     occluded: bool,
     covered: bool,
     paused: bool,
+    /// Set when the next frame shows another wallpaper or another size.
+    changed: bool,
+    changes: u32,
     error: Option<String>,
 }
 
@@ -122,6 +125,11 @@ impl App {
         l.window.pre_present_notify();
         l.surface.swap_buffers(&l.context).map_err(|x| format!("display: {x}"))?;
         if l.gfx.lost() { return Err("graphics context lost".into()) }
+        // The new title tells the extension to renew its still copy of the wallpaper.
+        if self.opts.desktop && std::mem::take(&mut self.changed) {
+            self.changes += 1;
+            l.window.set_title(&format!("awall {}", self.changes));
+        }
         Ok(())
     }
 }
@@ -141,6 +149,7 @@ impl ApplicationHandler<Msg> for App {
             Msg::Set(w) => {
                 self.speed = w.spd;
                 self.period = period(&self.opts, &w);
+                self.changed = true;
                 match &mut self.live {
                     Some(l) => {
                         if let Err(x) = l.gfx.load(*w) { eprintln!("awall: {x}") }
@@ -161,6 +170,7 @@ impl ApplicationHandler<Msg> for App {
             WindowEvent::Resized(s) => {
                 if let (Some(l), Some(w), Some(h)) = (&self.live, NonZeroU32::new(s.width), NonZeroU32::new(s.height)) {
                     l.surface.resize(&l.context, w, h);
+                    self.changed = true;
                     l.window.request_redraw();
                 }
             }
