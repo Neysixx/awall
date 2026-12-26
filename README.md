@@ -8,10 +8,6 @@ Fonds d'écran ASCII animés. Un seul binaire en Rust : l'application, le moteur
 
     curl -fsSL https://github.com/Neysixx/awall/releases/latest/download/install.sh | sh
 
-Tant que le dépôt est privé, il faut GitHub CLI, connecté :
-
-    gh release download --repo Neysixx/awall --pattern install.sh --output - | sh
-
 La même commande met à jour. L'installation reconnaît le système :
 
 | Système | Application | Fond derrière les icônes |
