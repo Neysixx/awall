@@ -13,6 +13,7 @@ Ubuntu, GNOME Shell 50.1, Wayland, Intel Lunar Lake GPU (xe driver), 32:9 screen
 - `assets/cell.frag` then `assets/wall.frag`: per-character animation in a small texture, then drawing of the screen. Written in GLSL ES 2, translated to GLSL 3.30 by `gfx.rs` for the application.
 - `extension/`: GNOME 50 extension. Starts `awall desktop`, makes its window a desktop window, puts a copy in the overview and on the other monitors, freezes the animation when the desktop is covered or on battery.
 - `measure.py`: compares idle / awall / browser.
+- `docs/`: README images, all rendered by awall from the built-in examples.
 
 User files: wallpapers in `~/.local/share/awall/walls`, current wallpaper in `~/.local/state/awall/current`, socket `$XDG_RUNTIME_DIR/awall.sock`.
 
