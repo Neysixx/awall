@@ -118,6 +118,12 @@ Bug reports, ideas and pull requests are welcome. Good places to start:
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build, test and submit a change.
 
+## License
+
+awall is released under the [MIT license](LICENSE).
+
+Built-in fonts keep their own: DejaVu Sans Mono Bold (DejaVu / Bitstream Vera license) and Ubuntu Sans Mono ([license](assets/UbuntuSansMono-LICENSE.txt)).
+
 ## Credits
 
-Built with [egui](https://github.com/emilk/egui), [winit](https://github.com/rust-windowing/winit), [glutin](https://github.com/rust-windowing/glutin) and [glow](https://github.com/grovesNL/glow). Built-in fonts: DejaVu Sans Mono Bold (DejaVu / Bitstream Vera license) and Ubuntu Sans Mono ([license](assets/UbuntuSansMono-LICENSE.txt)).
+Built with [egui](https://github.com/emilk/egui), [winit](https://github.com/rust-windowing/winit), [glutin](https://github.com/rust-windowing/glutin) and [glow](https://github.com/grovesNL/glow).

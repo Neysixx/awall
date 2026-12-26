@@ -3,6 +3,8 @@ name = "awall"
 version = "0.2.0"
 edition = "2021"
 description = "Animated ASCII wallpapers, native engine"
+license = "MIT"
+repository = "https://github.com/Neysixx/awall"
 
 [dependencies]
 winit = { version = "0.30", default-features = false, features = ["wayland", "wayland-dlopen", "rwh_06"] }
