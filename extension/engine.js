@@ -18,7 +18,7 @@ export class Engine {
 
     _binary() {
         const local = GLib.build_filenamev([GLib.get_home_dir(), '.local', 'bin', 'awall']);
-        return GLib.find_program_in_path('awall') ?? (GLib.file_test(local, GLib.FileTest.IS_EXECUTABLE) ? local : null);
+        return GLib.file_test(local, GLib.FileTest.IS_EXECUTABLE) ? local : GLib.find_program_in_path('awall');
     }
 
     start() {
@@ -26,7 +26,7 @@ export class Engine {
             return;
         const binary = this._binary();
         if (!binary) {
-            Main.notifyError('awall', 'Le moteur awall est introuvable. Relance ./installer.sh.');
+            Main.notifyError('awall', 'Le moteur awall est introuvable. Relance « awall install ».');
             return;
         }
         let process;
@@ -75,7 +75,7 @@ export class Engine {
     configure() {
         const binary = this._binary();
         if (binary)
-            Gio.Subprocess.new([binary, 'config'], Gio.SubprocessFlags.NONE);
+            Gio.Subprocess.new([binary], Gio.SubprocessFlags.NONE);
     }
 
     _send() {

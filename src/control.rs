@@ -7,9 +7,7 @@ use std::time::Duration;
 
 use winit::event_loop::EventLoopProxy;
 
-use crate::wall::{self, Wall};
-
-const DEFAULT: &str = include_str!("../fonds/meduse.html");
+use crate::{forge, wall::{self, Wall}};
 
 pub enum Msg {
     Set(Box<Wall>),
@@ -24,7 +22,7 @@ fn dir(var: &str, home: &str) -> Result<PathBuf, String> {
     Ok(base.join("awall"))
 }
 
-/// Dossier des fonds enregistrés par la page de configuration.
+/// Dossier des fonds enregistrés par l'application.
 pub fn library() -> Result<PathBuf, String> { dir("XDG_DATA_HOME", ".local/share").map(|d| d.join("fonds")) }
 
 fn state() -> Result<PathBuf, String> { dir("XDG_STATE_HOME", ".local/state").map(|d| d.join("courant")) }
@@ -42,7 +40,7 @@ pub fn current_wall() -> Result<Wall, String> {
         Some(Err(x)) => eprintln!("awall : {x}, fond par défaut affiché"),
         None => {}
     }
-    wall::parse(DEFAULT)
+    forge::example(0, 32.0 / 9.0).map(|p| forge::to_wall(&p.grid, &p.settings))
 }
 
 /// Mémorise le fond et l'affiche tout de suite si le bureau est actif.

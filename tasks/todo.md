@@ -44,3 +44,15 @@
 - GPU du moteur divisé par 2,7 à fond égal (3,4 à 1,2 %), image quasi identique.
 - Testé en session isolée : un et deux écrans, vue d'ensemble, fenêtre maximisée, batterie simulée, plantages répétés, arrêt et désactivation.
 - Perte du contexte GL : traitée par arrêt puis relance, non provoquée en test.
+
+## Application native (remplace la page web)
+- [x] Fenêtre egui dans le binaire `awall`, aperçu par le vrai moteur
+- [x] Conversion image et ASCII en Rust, fichiers `.awall`, lecture des anciens `.html`
+- [x] Test par clics en session isolée : ouvrir, régler, coller, appliquer
+- [x] Look validé par l'utilisateur
+- [x] Mode OLED, logo
+- [ ] Vérifier en vraie session : sélecteur de fichier, corbeille
+- [x] `awall install` : détection du système, lanceur, icône, extension embarquée
+- [x] Page web supprimée
+- [ ] Portage macOS, à tester sur un Mac
+- [ ] Coût de blur-my-shell avec le fond animé

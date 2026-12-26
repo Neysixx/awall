@@ -1,7 +1,9 @@
-//! awall : fonds d'écran ASCII animés, créés dans la page de configuration.
-mod config;
+//! awall : fonds d'écran ASCII animés.
+mod app;
 mod control;
+mod forge;
 mod gfx;
+mod install;
 mod view;
 mod wall;
 
@@ -9,7 +11,8 @@ use std::path::Path;
 
 const AIDE: &str = "\
 Usage :
-  awall config          crée, règle et applique les fonds
+  awall                 ouvre l'application : crée, règle et applique les fonds
+  awall install         installe awall et l'active sur le bureau
   awall set <fond>      change le fond du bureau
   awall pause | resume  fige ou relance l'animation du bureau
   awall <fond> [options]  affiche un fond dans une fenêtre
@@ -44,10 +47,12 @@ fn window(first: String, mut it: impl Iterator<Item = String>) -> Result<(), Str
 
 fn run() -> Result<(), String> {
     let mut it = std::env::args().skip(1);
-    let cmd = it.next().ok_or(AIDE)?;
+    let Some(cmd) = it.next() else { return app::run() };
     match cmd.as_str() {
         "-h" | "--help" => { println!("{AIDE}"); Ok(()) }
-        "config" => config::run(),
+        // Ancien nom, encore appelé par une extension déjà chargée.
+        "config" => app::run(),
+        "install" => { println!("{}", install::run()?); Ok(()) }
         "pause" | "resume" => control::send(&cmd),
         "set" => {
             let live = control::set(Path::new(&it.next().ok_or("il manque le fichier du fond")?))?;

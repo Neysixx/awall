@@ -100,7 +100,7 @@ impl App {
         // On cadence nous-mêmes : un swap bloquant gèlerait la boucle quand la fenêtre est cachée.
         let _ = surface.set_swap_interval(&context, SwapInterval::DontWait);
         let gl = unsafe { glow::Context::from_loader_function_cstr(|s| display.get_proc_address(s)) };
-        let gfx = gfx::Gfx::new(gl, self.wall.take().ok_or("fond déjà chargé")?)?;
+        let gfx = gfx::Gfx::new(std::sync::Arc::new(gl), self.wall.take().ok_or("fond déjà chargé")?)?;
         eprintln!("GPU : {}", gfx.renderer());
         self.live = Some(Live { gfx, surface, context, window });
         self.last = Instant::now();

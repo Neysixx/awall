@@ -7,10 +7,10 @@ Répondre en français. Code simple, peu de dépendances.
 Ubuntu, GNOME Shell 50.1, Wayland, GPU Intel Lunar Lake (pilote xe), écran 32:9.
 
 ## État
-- `editeur/index.html` : page de configuration, image ou ASCII collé -> grille animée. Servie par `awall config`, elle enregistre les fonds et les applique au bureau. Ouverte seule, elle exporte un `.html` autonome.
-  Une version plus ancienne est en ligne : https://claude.ai/artifact/5v1zgHAt6MWGJqn7Li72UK (`window.claude` n'existe que là-bas).
-- `src/` : moteur Rust (winit, glutin, glow). `view.rs` fenêtre et cadence, `gfx.rs` rendu, `control.rs` socket et fond courant, `config.rs` serveur local, `wall.rs` lecture du JSON `const D={...}`.
-- `assets/cell.frag` puis `assets/wall.frag` : animation par caractère dans une petite texture, puis dessin de l'écran. Copies exactes de `CELL` et `DRAW` dans l'éditeur (`cargo test` le vérifie). Toute modification se fait des deux côtés.
+- `src/app.rs` : application (eframe/egui), ouverte par `awall` sans argument. Aperçu dessiné par `gfx.rs`. `src/forge.rs` : image ou ASCII -> grille, fichiers `.awall` (JSON avec réglages et image source), lit aussi les `.html` de l'ancien éditeur web, supprimé. Mode OLED par défaut : fond `#000000`, sans lueur, seuil de noir.
+- `src/` : moteur Rust (winit, glutin, glow). `view.rs` fenêtre et cadence, `gfx.rs` rendu, `control.rs` socket et fond courant, `wall.rs` lecture du JSON `const D={...}`.
+- `src/install.rs` : `awall install`, détection du système, extension et icône embarquées. Une nouvelle version de l'extension demande une reconnexion.
+- `assets/cell.frag` puis `assets/wall.frag` : animation par caractère dans une petite texture, puis dessin de l'écran. Écrits en GLSL ES 2, traduits en GLSL 3.30 par `gfx.rs` pour l'application.
 - `extension/` : extension GNOME 50. Lance `awall desktop`, met sa fenêtre en type bureau, en pose une copie dans la vue d'ensemble et sur les autres écrans, fige l'animation si le bureau est couvert ou sur batterie.
 - `mesure.py` : compare repos / awall / navigateur.
 
@@ -39,14 +39,18 @@ Sécurité : l'extension tourne dans le processus de GNOME Shell, une erreur peu
 - Demander avant d'installer ou d'activer l'extension dans la vraie session.
 - Secours depuis une console (Ctrl+Alt+F3) : `gnome-extensions disable <uuid>`.
 
+## Release
+Pousser un tag `vX.Y.Z` égal à `version` dans `Cargo.toml` : `.github/workflows/release.yml` compile sur Ubuntu 22.04 (glibc ancienne) et publie le binaire, sa somme SHA-256 et `install.sh`.
+
 ## Ensuite
+- macOS : fenêtre au niveau du bureau, socket hors de XDG_RUNTIME_DIR, `view.rs` et `glutin` sans Wayland. Les shaders ont déjà leur version OpenGL 3.3.
 - `layer-shell` pour Hyprland, Sway et KDE.
 - Perte du contexte GL : le moteur s'arrête et l'extension le relance. Pas encore vérifié avec une vraie mise en veille.
 
 ## Commandes
     cargo build --release && cargo test
-    ./installer.sh                                            # moteur et extension, sans activer
-    awall config
+    ./target/release/awall install                            # installe et active la version compilée
+    awall                                                     # application
     ./target/release/awall fonds/meduse.html --fullscreen     # Échap pour quitter
     ./target/release/awall fonds/cote.html --duration 3 --capture /tmp/x.ppm
     python3 mesure.py fonds/meduse.html                       # 50 s, ne rien toucher
