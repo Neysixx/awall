@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Neysixx/awall/compare/v0.2.0...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* show far more of the image in wallpapers ([62989fc](https://github.com/Neysixx/awall/commit/62989fc5553597067a551733b6e9af24aa3c527a))
+
 ## [0.2.0](https://github.com/Neysixx/awall/compare/v0.1.0...v0.2.0) (2026-12-26)
 
 
