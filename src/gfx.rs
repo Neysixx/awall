@@ -15,18 +15,24 @@ const DRAW: &str = include_str!("../assets/wall.frag");
 const GRID: u32 = 0;
 const ATLAS: u32 = 1;
 const ANIM: u32 = 2;
+/// Fine colors, displacement of the image, ink of each character.
+const FINE: u32 = 3;
+const MOVE: u32 = 4;
+const INK: u32 = 5;
 
 pub struct Gfx {
     gl: Arc<glow::Context>,
     vao: Option<glow::VertexArray>,
     tri: glow::Buffer,
-    tex: [glow::Texture; 3],
+    tex: [glow::Texture; 6],
     /// Format of a one-channel texture: (internal, data).
     mono: (u32, u32),
     cell: glow::Program,
     draw: glow::Program,
     time: Option<glow::UniformLocation>,
+    moving: Option<glow::UniformLocation>,
     fbo: glow::Framebuffer,
+    detail: bool,
     cols: u32,
     rows: u32,
     chars: Vec<char>,
@@ -47,9 +53,9 @@ impl Gfx {
             let pts: Vec<u8> = [-1f32, -1., 3., -1., -1., 3.].iter().flat_map(|v| v.to_ne_bytes()).collect();
             gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, &pts, glow::STATIC_DRAW);
 
-            let tex = [gl.create_texture()?, gl.create_texture()?, gl.create_texture()?];
+            let tex = [gl.create_texture()?, gl.create_texture()?, gl.create_texture()?, gl.create_texture()?, gl.create_texture()?, gl.create_texture()?];
             let anim = Some(tex[ANIM as usize]);
-            for (unit, filter) in [(GRID, glow::LINEAR), (ATLAS, glow::LINEAR), (ANIM, glow::NEAREST)] {
+            for (unit, filter) in [(GRID, glow::LINEAR), (ATLAS, glow::LINEAR), (FINE, glow::LINEAR), (MOVE, glow::LINEAR), (INK, glow::NEAREST), (ANIM, glow::NEAREST)] {
                 gl.active_texture(glow::TEXTURE0 + unit);
                 gl.bind_texture(glow::TEXTURE_2D, Some(tex[unit as usize]));
                 for (k, v) in [(glow::TEXTURE_MIN_FILTER, filter), (glow::TEXTURE_MAG_FILTER, filter),
@@ -64,8 +70,9 @@ impl Gfx {
             if gl.check_framebuffer_status(glow::FRAMEBUFFER) != glow::FRAMEBUFFER_COMPLETE { return Err("animation texture refused by the GPU".into()) }
 
             let time = gl.get_uniform_location(cell, "t");
+            let moving = gl.get_uniform_location(cell, "move");
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
-            let mut g = Gfx { gl, vao, tri, tex, mono, cell, draw, time, fbo, cols: 0, rows: 0, chars: vec![], area: [0; 4] };
+            let mut g = Gfx { gl, vao, tri, tex, mono, cell, draw, time, moving, fbo, detail: false, cols: 0, rows: 0, chars: vec![], area: [0; 4] };
             g.load(w)?;
             Ok(g)
         }
@@ -96,16 +103,30 @@ impl Gfx {
         unsafe {
             let max = gl.get_parameter_i32(glow::MAX_TEXTURE_SIZE) as u32;
             if w.cols > max || w.rows > max { return Err("grid too large for this GPU".into()) }
-            for (unit, px) in [(GRID, Some(&w.data[..])), (ANIM, None)] {
+            for (unit, px) in [(GRID, Some(&w.data[..])), (ANIM, None), (MOVE, None)] {
                 gl.active_texture(glow::TEXTURE0 + unit);
                 gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGBA as i32, w.cols as i32, w.rows as i32, 0,
                     glow::RGBA, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(px));
             }
+            if let Some(f) = w.fine.as_ref().filter(|f| f.width() <= max && f.height() <= max) {
+                gl.active_texture(glow::TEXTURE0 + FINE);
+                gl.tex_image_2d(glow::TEXTURE_2D, 0, glow::RGB as i32, f.width() as i32, f.height() as i32, 0,
+                    glow::RGB, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(f.as_raw())));
+                let mut light = [0u8; 256];
+                for (l, v) in light.iter_mut().zip(brightness(&w.chars)) { *l = (v * 255.0) as u8 }
+                gl.active_texture(glow::TEXTURE0 + INK);
+                gl.tex_image_2d(glow::TEXTURE_2D, 0, self.mono.0 as i32, 256, 1, 0, self.mono.1, glow::UNSIGNED_BYTE, glow::PixelUnpackData::Slice(Some(&light)));
+                self.detail = true;
+            } else { self.detail = false }
+            // Largest displacement of each motion, in cells, so that 8 bits are enough to store it.
+            let k = w.cols as f32 / 200.0;
+            let range = match w.fx as u32 { 0 => 5.0 * w.amt * k, 1 => 4.2 * w.amt * k, _ => 18.0 * k }.max(0.01);
+            let split = if w.fx as u32 == 5 { w.amt * k } else { 0.0 };
             for prog in [self.cell, self.draw] {
                 gl.use_program(Some(prog));
                 let u = |n: &str| gl.get_uniform_location(prog, n);
-                for (n, v) in [("G", GRID), ("A", ATLAS), ("C", ANIM)] { gl.uniform_1_i32(u(n).as_ref(), v as i32) }
-                for (n, v) in [("n", w.chars.len() as f32), ("fx", w.fx), ("amt", w.amt), ("glow", w.glow), ("still", w.fixed as u8 as f32)] {
+                for (n, v) in [("G", GRID), ("A", ATLAS), ("C", ANIM), ("F", FINE), ("M", MOVE), ("K", INK)] { gl.uniform_1_i32(u(n).as_ref(), v as i32) }
+                for (n, v) in [("n", w.chars.len() as f32), ("fx", w.fx), ("amt", w.amt), ("glow", w.glow), ("still", w.fixed as u8 as f32), ("detail", self.detail as u8 as f32), ("range", range), ("split", split)] {
                     gl.uniform_1_f32(u(n).as_ref(), v);
                 }
                 gl.uniform_2_f32(u("grid").as_ref(), w.cols as f32, w.rows as f32);
@@ -159,7 +180,12 @@ impl Gfx {
             gl.viewport(0, 0, self.cols as i32, self.rows as i32);
             gl.use_program(Some(self.cell));
             gl.uniform_1_f32(self.time.as_ref(), t);
-            gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            for (unit, on) in [(MOVE, 1.0), (ANIM, 0.0)] {
+                if unit == MOVE && !self.detail { continue }
+                gl.framebuffer_texture_2d(glow::FRAMEBUFFER, glow::COLOR_ATTACHMENT0, glow::TEXTURE_2D, Some(self.tex[unit as usize]), 0);
+                gl.uniform_1_f32(self.moving.as_ref(), on);
+                gl.draw_arrays(glow::TRIANGLES, 0, 3);
+            }
             gl.bind_framebuffer(glow::FRAMEBUFFER, None);
             gl.viewport(x, y, w, h);
             gl.use_program(Some(self.draw));
@@ -208,6 +234,13 @@ pub fn ink(c: char) -> u32 {
     const W: usize = 20;
     let px = atlas(&[c], W);
     (0..W * 2).flat_map(|y| &px[y * W * 16..][..W]).map(|&v| v as u32).sum()
+}
+
+/// How bright each character looks on black, relative to the densest one.
+pub fn brightness(chars: &[char]) -> Vec<f32> {
+    let ink: Vec<f32> = chars.iter().map(|&c| ink(c) as f32).collect();
+    let max = ink.iter().copied().fold(1.0, f32::max);
+    ink.iter().map(|v| (v / max).powf(1.0 / 2.2)).collect()
 }
 
 /// Share of pixels lit by a character, at the size it has on a wide screen.

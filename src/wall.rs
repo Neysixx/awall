@@ -1,7 +1,9 @@
 //! Reads a wallpaper: the HTML exported by the former web page, or its JSON alone.
 use std::path::Path;
+use std::sync::Arc;
 
 use base64::Engine;
+use image::RgbImage;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -9,6 +11,7 @@ struct Raw {
     #[serde(default, alias = "fixe")] fixed: bool,
     cols: u32, rows: u32, chars: String, data: String, tint: [f32; 3],
     fx: f32, amt: f32, glow: f32, bg: String, spd: f32, fps: f32,
+    #[serde(default)] fine: Option<String>,
 }
 
 pub struct Wall {
@@ -25,6 +28,16 @@ pub struct Wall {
     pub glow: f32,
     pub spd: f32,
     pub fps: f32,
+    /// Colors finer than the characters. Missing from pasted ASCII and from files up to 0.2.0.
+    pub fine: Option<Arc<RgbImage>>,
+}
+
+/// JPEG leaves faint noise in black areas, which would light OLED pixels.
+fn decode_fine(jpeg: &str) -> Result<Arc<RgbImage>, String> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(jpeg).map_err(|e| e.to_string())?;
+    let mut image = image::load_from_memory(&bytes).map_err(|e| e.to_string())?.to_rgb8();
+    for p in image.pixels_mut() { if p.0.iter().all(|v| *v < 6) { p.0 = [0; 3] } }
+    Ok(Arc::new(image))
 }
 
 pub fn load(path: &Path) -> Result<Wall, String> {
@@ -43,7 +56,8 @@ pub fn parse(s: &str) -> Result<Wall, String> {
     if chars.is_empty() || chars.len() > 256 { return Err("invalid character set".into()) }
     let hex = r.bg.strip_prefix('#').filter(|h| h.len() == 6).and_then(|h| u32::from_str_radix(h, 16).ok()).ok_or("invalid background color")?;
     let ch = |n: u32| ((hex >> n) & 255) as f32 / 255.0;
-    Ok(Wall { fixed: r.fixed, cols: r.cols, rows: r.rows, chars, data, tint: r.tint, bg: [ch(16), ch(8), ch(0)],
+    let fine = r.fine.as_deref().map(decode_fine).transpose()?;
+    Ok(Wall { fine, fixed: r.fixed, cols: r.cols, rows: r.rows, chars, data, tint: r.tint, bg: [ch(16), ch(8), ch(0)],
         fx: r.fx, amt: r.amt, glow: r.glow, spd: r.spd, fps: r.fps })
 }
 

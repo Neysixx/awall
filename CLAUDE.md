@@ -18,6 +18,7 @@ Ubuntu, GNOME Shell 50.1, Wayland, Intel Lunar Lake GPU (xe driver), 32:9 screen
 User files: wallpapers in `~/.local/share/awall/walls`, current wallpaper in `~/.local/state/awall/current`, socket `$XDG_RUNTIME_DIR/awall.sock`.
 
 Format: RGBA grid `cols x rows`, rgb = color, a = rank of the character in `chars` (sorted by ink density).
+`fine` = JPEG of the image at up to 2560 px, already at its final brightness: the shaders use it for colors and divide it by the ink of the character shown. Without it (pasted ASCII, files up to 0.2.0) the older path runs and must stay pixel identical.
 `fixed` = pasted ASCII: letters do not change, only colors move. The shaders call it `still`, `fixed` is reserved in GLSL.
 
 ## Compatibility with 0.1.0
@@ -32,6 +33,7 @@ Isolated headless GNOME session, 5120 x 1440, 15 frames/s, 2026-12-23. To redo i
 | wallpaper on                       | 2.3       | 2.8             | 1.9             |
 | with blur-my-shell and ubuntu-dock | 2.3       | 13.6            | 4.2             |
 
+With `fine`, 30 frames/s, full screen window, 2026-12-26: GPU 4.4% (3.1% without), CPU 1.3%, PSS 24 MB.
 awall: CPU 0.5 to 0.7%, RAM PSS 31 MB, GPU 0 when the desktop is covered.
 The extra cost comes from the dock blur of blur-my-shell, recomputed on every frame. Either extension without the other stays at 2.8%.
 Older comparison with Chrome, real session, before two-pass rendering: CPU 0.7 vs 14.6%, RAM 61 vs 503 MB, GPU 8.4 vs 12.0%.

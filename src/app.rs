@@ -296,7 +296,7 @@ impl App {
                 s.set = set;
                 if s.set == forge::CUSTOM { ui.add(egui::TextEdit::singleline(&mut s.custom).char_limit(120).desired_width(f32::INFINITY)); }
                 ui.add_space(8.0);
-                slider(ui, "Detail", &mut s.cols, 60.0..=640.0, 4.0, " columns");
+                slider(ui, "Detail", &mut s.cols, 60.0..=1024.0, 4.0, " columns");
             });
             ui.add_enabled_ui(!ready, |ui| {
                 ui.label(RichText::new("Screen format").color(DIM));

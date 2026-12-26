@@ -21,6 +21,7 @@ One small native binary: no browser, no video, almost no CPU.
 
 - **Your images**: open a JPG, PNG or WebP, or paste ASCII art you already have.
 - **Six motions**, with adjustable strength, speed and frame rate.
+- **Detailed**: up to 1024 columns, with colors finer than the characters.
 - **Six character sets and five palettes**, or your own characters and the colors of the image.
 - **OLED first**: pure black background, dark pixels fully off.
 - **Behind your icons**: a real desktop background on GNOME, on every monitor.
@@ -85,10 +86,11 @@ From a terminal:
 
 ## How it works
 
-1. **Image to grid.** The image is cropped to your screen format and reduced to one cell per character, 400 columns by default. Each cell keeps a color and a brightness.
+1. **Image to grid.** The image is cropped to your screen format and reduced to one cell per character, 400 columns by default. Each cell keeps a brightness.
 2. **Brightness to character.** awall measures how much ink each character of the chosen set uses, sorts them, then gives light characters to dark areas and dense ones to bright areas. In OLED mode, everything below the black threshold stays empty.
-3. **Animation on the GPU.** A first shader computes the motion once per character, into a tiny texture. A second one draws the characters on the screen. On a 5120 x 1440 screen, 7 million pixels only read a result computed 22,400 times.
-4. **On the desktop.** A GNOME Shell extension starts the engine, keeps its window behind everything else, and tells it when to stop drawing.
+3. **Fine colors.** The image is also kept at up to 2560 pixels wide. It colors the inside of each character, and dims it to the exact brightness, so details smaller than a character still show.
+4. **Animation on the GPU.** A first shader computes the motion once per character, into a tiny texture. A second one draws the characters on the screen. On a 5120 x 1440 screen, 7 million pixels only read a result computed 22,400 times.
+5. **On the desktop.** A GNOME Shell extension starts the engine, keeps its window behind everything else, and tells it when to stop drawing.
 
 A wallpaper is a single `.awall` file that holds the grid, the settings and the source image, so you can share it and edit it again.
 
@@ -102,7 +104,7 @@ Intel Lunar Lake laptop, 5120 x 1440, 15 frames per second:
 | Memory (PSS) | **61 MB** | 503 MB |
 | GPU | **8.4%** | 12.0% |
 
-This comparison dates from an early version. The engine has since moved to the two-step rendering described above: in a test session on the same machine, it now uses 2.3% of the GPU and 31 MB. It uses no GPU at all while windows cover the desktop.
+This comparison dates from an early version. The engine has since moved to the two-step rendering described above: in a test session on the same machine, a detailed image at 30 frames per second takes 4.4% of the GPU, 1.3% of a core and 24 MB. It uses no GPU at all while windows cover the desktop.
 
 GNOME also has to redraw the desktop for each frame. That is cheap on its own (2.8% of the GPU), but extensions that blur the dock or the top bar, such as Blur my Shell, recompute their blur every time and can cost more than awall itself (13.6% in the same test).
 

@@ -1,5 +1,5 @@
 precision highp float;
-uniform vec2 grid;uniform float t,fx,amt,still;uniform vec3 tint;uniform sampler2D G;
+uniform vec2 grid;uniform float t,fx,amt,still,n,detail,move,range;uniform vec3 tint;uniform sampler2D G,K;
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -30,9 +30,15 @@ void main(){
   u.x+=on*(h(vec2(b,ti+9.))-.5)*36.*k;split=amt*(1.+on*4.)*k;
   gain=1.+.2*amt*(h(vec2(c.y,ti))-.5);
  }
+ if(move>.5){gl_FragColor=vec4((u-c)/range*.5+.5,0.,1.);return;}
  vec4 s=at(u);vec3 col=s.rgb;
  if(split>0.){col.r=at(u+vec2(split,0.)).r;col.b=at(u-vec2(split,0.)).b;}
  float L=clamp(s.a*gain+plus,0.,1.);
+ if(detail>.5){ /* the image gives the color: only output how to light it */
+  L=floor(L*255.+.5)/255.;
+  float ink=texture2D(K,vec2((floor(L*(n-1.)+.5)+.5)/256.,.5)).r;
+  gl_FragColor=vec4(.25/max(ink,.25),mix(1.,clamp(gain,.35,1.6),.7)*.5,clamp(white+plus*1.6,0.,1.),L);return;
+ }
  col=mix(col,tint,clamp(plus*2.,0.,.8));col=col*mix(1.,clamp(gain,.35,1.6),.7);col=mix(col,vec3(1.),white);
  if(still>.5)L=s.a; /* pasted ASCII: its letters stay, only the colors move */
  gl_FragColor=vec4(col/1.5,L); /* col can reach 1.42 */

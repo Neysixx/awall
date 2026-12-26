@@ -1,5 +1,6 @@
 //! Makes a wallpaper: image or pasted ASCII to animated grid, and the library files.
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use image::{imageops, RgbImage};
@@ -25,8 +26,8 @@ pub const PALETTES: [(&str, Option<Ramp>); 6] = [
     ("White", Some([[0x6d, 0x76, 0x80], [0xc3, 0xca, 0xd0], [0xff, 0xff, 0xff]])),
 ];
 pub const EFFECTS: [&str; 6] = ["Waves", "Drift", "Rain", "Sparkle", "Sweep", "Glitch"];
-/// Longest side of the image kept with the wallpaper: plenty for 640 columns.
-const PHOTO: u32 = 1280;
+/// Longest side of the image kept with the wallpaper, and of its fine colors.
+const PHOTO: u32 = 2560;
 
 /// Same names as the settings of the former web page, so its wallpapers still open.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -58,6 +59,7 @@ pub struct Grid {
     pub chars: Vec<char>,
     pub data: Vec<u8>,
     pub tint: [f32; 3],
+    pub fine: Option<Arc<RgbImage>>,
 }
 
 pub enum Source {
@@ -113,7 +115,10 @@ fn text_lines(text: &str) -> Vec<Vec<char>> {
 }
 
 /// Density of each character, from 0 to 1, and average color of the image below it.
-struct Cells { cols: usize, rows: usize, chars: Vec<char>, level: Vec<f32>, color: Option<Vec<[f32; 3]>> }
+struct Cells { cols: usize, rows: usize, chars: Vec<char>, level: Vec<f32>, color: Option<Vec<[f32; 3]>>, fine: Option<Fine> }
+
+/// The image at its own resolution, with the brightness each pixel must have.
+struct Fine { image: RgbImage, light: Vec<f32> }
 
 fn from_text(text: &str, ratio: f32) -> Cells {
     let lines = text_lines(text);
@@ -129,7 +134,7 @@ fn from_text(text: &str, ratio: f32) -> Cells {
             level[(y + oy) * cols + x + ox] = chars.iter().position(|k| k == c).unwrap_or(0) as f32 / last;
         }
     }
-    Cells { cols, rows, chars, level, color: None }
+    Cells { cols, rows, chars, level, color: None, fine: None }
 }
 
 fn from_image(im: &RgbImage, s: &Settings, ratio: f32) -> Cells {
@@ -142,13 +147,24 @@ fn from_image(im: &RgbImage, s: &Settings, ratio: f32) -> Cells {
     let part = imageops::crop_imm(im, ((w - cw) / 2.0) as u32, ((h - ch) / 2.0) as u32, cw as u32, ch as u32).to_image();
     let small = imageops::resize(&part, cols as u32, rows as u32, imageops::FilterType::Triangle);
     let color: Vec<[f32; 3]> = small.pixels().map(|p| p.0.map(f32::from)).collect();
-    let raw: Vec<f32> = color.iter().map(|[r, g, b]| (r * 0.3 + g * 0.59 + b * 0.11) / 255.0).collect();
+    let raw: Vec<f32> = color.iter().map(|c| luma(*c) / 255.0).collect();
     let mut sorted = raw.clone();
     sorted.sort_by(f32::total_cmp);
     let at = |q: f32| sorted[(sorted.len() as f32 * q) as usize];
     let lo = at(0.02);
     let hi = at(0.985).max(lo + 0.05);
+    // Below the threshold the character disappears; above it, the scale starts again from zero.
+    let cut = if s.oled { s.black / 100.0 } else { 0.0 };
+    let tone = |v: f32| {
+        let v = (v - lo) / (hi - lo);
+        let v = if s.inv { 1.0 - v } else { v };
+        let v = ((v - 0.5) * s.con / 100.0 + 0.5).clamp(0.0, 1.0).powf(100.0 / s.lum.max(1.0));
+        ((v - cut) / (1.0 - cut)).max(0.0)
+    };
+    let chars = rank(set.chars());
+    let bright = gfx::brightness(&chars);
     let mut level = vec![0.0; raw.len()];
+    let mut around = vec![0.0; raw.len()];
     for y in 0..rows {
         for x in 0..cols {
             let (mut sum, mut n) = (0.0, 0.0);
@@ -156,15 +172,55 @@ fn from_image(im: &RgbImage, s: &Settings, ratio: f32) -> Cells {
                 for u in x.saturating_sub(1)..(x + 2).min(cols) { sum += raw[v * cols + u]; n += 1.0 }
             }
             let i = y * cols + x;
-            let mut v = (raw[i] + 0.7 * (raw[i] - sum / n) - lo) / (hi - lo);
-            if s.inv { v = 1.0 - v }
-            let v = ((v - 0.5) * s.con / 100.0 + 0.5).clamp(0.0, 1.0).powf(100.0 / s.lum.max(1.0));
-            // Below the threshold the character disappears; above it, the scale starts again from zero.
-            let cut = if s.oled { s.black / 100.0 } else { 0.0 };
-            level[i] = ((v - cut) / (1.0 - cut)).max(0.0);
+            around[i] = sum / n;
+            level[i] = position(&bright, tone(raw[i] + 0.7 * (raw[i] - around[i])));
         }
     }
-    Cells { cols, rows, chars: rank(set.chars()), level, color: Some(color) }
+    let (fw, fh) = part.dimensions();
+    let steps: Vec<f32> = (0..=1024).map(|i| tone(i as f32 / 512.0 - 0.5)).collect();
+    let light = part.enumerate_pixels().map(|(x, y, p)| {
+        let v = luma(p.0.map(f32::from)) / 255.0;
+        let near = smooth(&around, cols, rows, (x as f32 + 0.5) / fw as f32, (y as f32 + 0.5) / fh as f32);
+        steps[((v + 0.7 * (v - near) + 0.5) * 512.0).clamp(0.0, 1024.0) as usize]
+    }).collect();
+    Cells { cols, rows, chars, level, color: Some(color), fine: Some(Fine { image: part, light }) }
+}
+
+fn luma([r, g, b]: [f32; 3]) -> f32 { r * 0.3 + g * 0.59 + b * 0.11 }
+
+/// Where to look in a character set, from 0 to 1, for the first character bright enough.
+/// Its color is then dimmed to the exact brightness.
+fn position(bright: &[f32], v: f32) -> f32 {
+    if v <= 0.0 { return 0.0 }
+    let i = bright.partition_point(|b| *b < v).clamp(1, bright.len() - 1);
+    i as f32 / (bright.len() - 1) as f32
+}
+
+/// Bilinear reading of a grid, at a place given from 0 to 1.
+fn smooth(grid: &[f32], cols: usize, rows: usize, x: f32, y: f32) -> f32 {
+    let (x, y) = ((x * cols as f32 - 0.5).clamp(0.0, cols as f32 - 1.0), (y * rows as f32 - 0.5).clamp(0.0, rows as f32 - 1.0));
+    let (i, j, u, v) = (x as usize, y as usize, x.fract(), y.fract());
+    let (i2, j2) = ((i + 1).min(cols - 1), (j + 1).min(rows - 1));
+    let mix = |a: f32, b: f32, k: f32| a + (b - a) * k;
+    mix(mix(grid[j * cols + i], grid[j * cols + i2], u), mix(grid[j2 * cols + i], grid[j2 * cols + i2], u), v)
+}
+
+fn paint(f: Fine, chosen: Option<Ramp>) -> RgbImage {
+    let mut image = f.image;
+    for (p, v) in image.pixels_mut().zip(f.light) {
+        let rgb = match chosen {
+            Some(r) => ramp(&r, v).map(|q| q * v.sqrt()),
+            None => {
+                let c = p.0.map(f32::from);
+                let g = luma(c).max(1.0);
+                c.map(|q| (g + (q - g) * 1.25).max(0.0) / g * v * 255.0)
+            }
+        };
+        // Dims a color that is too bright instead of clipping it, which would change its hue.
+        let over = rgb.iter().copied().fold(255.0, f32::max) / 255.0;
+        p.0 = rgb.map(|q| (q / over) as u8);
+    }
+    image
 }
 
 pub fn build(src: &Source, s: &Settings, screen: f32) -> Grid {
@@ -193,7 +249,8 @@ pub fn build(src: &Source, s: &Settings, screen: f32) -> Grid {
     }
     let max = total.iter().copied().fold(1.0, f32::max);
     let tint = if total.iter().any(|t| *t > 0.0) { total.map(|t| t / max) } else { [1.0; 3] };
-    Grid { fixed: matches!(src, Source::Text(_)), cols: c.cols as u32, rows: c.rows as u32, chars: c.chars, data, tint }
+    let fine = c.fine.map(|f| Arc::new(paint(f, chosen)));
+    Grid { fine, fixed: matches!(src, Source::Text(_)), cols: c.cols as u32, rows: c.rows as u32, chars: c.chars, data, tint }
 }
 
 impl Settings {
@@ -207,6 +264,9 @@ impl Settings {
 /// Estimated share of fully black pixels, so off on an OLED screen, animation aside.
 pub fn dark_share(g: &Grid, s: &Settings) -> f32 {
     if s.bg != "#000000" { return 0.0 }
+    if let Some(f) = g.fine.as_ref().filter(|_| s.glow > 0.0) {
+        return f.pixels().filter(|p| p.0 == [0; 3]).count() as f32 / (f.width() * f.height()) as f32;
+    }
     let lit: Vec<f32> = g.chars.iter().map(|&c| gfx::lit(c)).collect();
     let last = (g.chars.len() - 1) as f32;
     let on: f32 = g.data.chunks(4).map(|p| match p[3] {
@@ -218,7 +278,7 @@ pub fn dark_share(g: &Grid, s: &Settings) -> f32 {
 }
 
 pub fn to_wall(g: &Grid, s: &Settings) -> Wall {
-    Wall { fixed: g.fixed, cols: g.cols, rows: g.rows, chars: g.chars.clone(), data: g.data.clone(), tint: g.tint,
+    Wall { fine: g.fine.clone(), fixed: g.fixed, cols: g.cols, rows: g.rows, chars: g.chars.clone(), data: g.data.clone(), tint: g.tint,
         bg: hex(&s.bg).map(|v| v as f32 / 255.0), fx: s.fx as f32, amt: s.amt / 100.0, glow: s.glow / 100.0, spd: s.spd / 100.0, fps: s.fps }
 }
 
@@ -249,7 +309,7 @@ pub fn parse(text: &str) -> Result<Project, String> {
         Some((_, r)) => r.split_once("</script>").and_then(|(j, _)| serde_json::from_str(j).ok()),
         None => serde_json::from_str::<Value>(text).ok().and_then(|mut v| v.get_mut("edition").map(Value::take)),
     };
-    let grid = Grid { fixed: w.fixed, cols: w.cols, rows: w.rows, chars: w.chars, data: w.data, tint: w.tint };
+    let grid = Grid { fine: w.fine, fixed: w.fixed, cols: w.cols, rows: w.rows, chars: w.chars, data: w.data, tint: w.tint };
     let mut settings: Settings = edition.as_ref().and_then(|e| serde_json::from_value(e["S"].clone()).ok()).unwrap_or_default();
     (settings.set, settings.pal) = (english(&settings.set).into(), english(&settings.pal).into());
     if settings.ratio == "ecran" { settings.ratio = "screen".into() }
@@ -267,21 +327,25 @@ pub fn parse(text: &str) -> Result<Project, String> {
     Ok(Project { source, settings, grid })
 }
 
+fn jpeg(im: &RgbImage) -> Result<String, String> {
+    let mut jpg = Vec::new();
+    im.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 90)).map_err(|x| x.to_string())?;
+    Ok(STANDARD.encode(jpg))
+}
+
 pub fn serialize(p: &Project) -> Result<String, String> {
     let (g, s) = (&p.grid, &p.settings);
     let (mut text, mut photo) = ("", String::new());
     match &p.source {
         Source::Text(t) => text = t,
         Source::Image(im) => {
-            let mut jpg = Vec::new();
-            im.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 90)).map_err(|x| x.to_string())?;
-            photo = format!("data:image/jpeg;base64,{}", STANDARD.encode(jpg));
+            photo = format!("data:image/jpeg;base64,{}", jpeg(im)?);
         }
         Source::Ready(_) => {}
     }
     Ok(json!({
         "fixed": g.fixed, "cols": g.cols, "rows": g.rows, "chars": g.chars.iter().collect::<String>(), "data": STANDARD.encode(&g.data), "tint": g.tint,
-        "fx": s.fx, "amt": s.amt / 100.0, "glow": s.glow / 100.0, "bg": s.bg, "spd": s.spd / 100.0, "fps": s.fps,
+        "fx": s.fx, "amt": s.amt / 100.0, "glow": s.glow / 100.0, "bg": s.bg, "spd": s.spd / 100.0, "fps": s.fps, "fine": g.fine.as_deref().map(jpeg).transpose()?,
         "edition": { "S": s, "text": text, "photo": photo },
     }).to_string())
 }
@@ -366,6 +430,20 @@ mod tests {
         assert!(dark_share(&oled, &s) > dark_share(&oled, &Settings { glow: 40.0, ..s.clone() }));
         let old: Settings = serde_json::from_str(r##"{"bg":"#050a12"}"##).unwrap();
         assert!(!old.oled && old.black == 0.0);
+    }
+
+    #[test] fn fine_colors_follow_the_image() {
+        let g = build(&Source::Image(photo()), &Settings { ratio: "1.7778".into(), black: 20.0, ..Default::default() }, 1.0);
+        let f = g.fine.clone().unwrap();
+        assert!(f.width() > 300, "finer than the characters");
+        assert_eq!(f.get_pixel(0, 0).0, [0; 3], "below the threshold, pixels are off");
+        assert!(luma(f.get_pixel(f.width() - 1, f.height() - 1).0.map(f32::from)) > 200.0);
+        assert!(build(&Source::Text("ab".into()), &Settings::default(), 1.0).fine.is_none());
+    }
+
+    #[test] fn picks_the_first_character_bright_enough() {
+        let bright = [0.0, 0.3, 0.6, 1.0];
+        for (v, i) in [(0.0, 0.0), (0.1, 1.0), (0.3, 1.0), (0.31, 2.0), (1.0, 3.0)] { assert_eq!(position(&bright, v), i / 3.0) }
     }
 
     #[test] fn opens_files_with_french_names() {
