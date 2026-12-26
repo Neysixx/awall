@@ -40,7 +40,7 @@ Sécurité : l'extension tourne dans le processus de GNOME Shell, une erreur peu
 - Secours depuis une console (Ctrl+Alt+F3) : `gnome-extensions disable <uuid>`.
 
 ## Release
-Pousser un tag `vX.Y.Z` égal à `version` dans `Cargo.toml` : `.github/workflows/release.yml` compile sur Ubuntu 22.04 (glibc ancienne) et publie le binaire, sa somme SHA-256 et `install.sh`.
+Release Please tient une PR de version à jour d'après les commits conventionnels ; la merger publie. Ne pas changer `version` à la main. `.github/workflows/release.yml` compile sur Ubuntu 22.04 (glibc ancienne) et publie le binaire, sa somme SHA-256 et `install.sh`.
 
 ## Ensuite
 - macOS : fenêtre au niveau du bureau, socket hors de XDG_RUNTIME_DIR, `view.rs` et `glutin` sans Wayland. Les shaders ont déjà leur version OpenGL 3.3.

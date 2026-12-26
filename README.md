@@ -42,6 +42,6 @@ En cas de problème, depuis une console (Ctrl+Alt+F3) : `gnome-extensions disabl
 - `assets/` : shaders, polices et images d'exemple
 - `extension/` : intégration à GNOME Shell
 
-Publier : changer `version` dans `Cargo.toml`, puis pousser le tag `vX.Y.Z`. GitHub compile, teste et crée la release.
+Publier : merger la PR ouverte par Release Please. GitHub crée la version et y joint le binaire.
 
 Polices intégrées : DejaVu Sans Mono Bold (licence DejaVu / Bitstream Vera) et Ubuntu Sans Mono (`assets/UbuntuSansMono-LICENCE.txt`).
