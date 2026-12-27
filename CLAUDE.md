@@ -7,7 +7,7 @@ Talk to the user in French. Everything in the repository and in the product is i
 Ubuntu, GNOME Shell 50.1, Wayland, Intel Lunar Lake GPU (xe driver), 32:9 screen.
 
 ## State
-- `src/app.rs`: application (eframe/egui), opened by `awall` without arguments. Preview drawn by `gfx.rs`. `src/forge.rs`: image or ASCII to grid, `.awall` files (JSON with settings and source image), also reads the `.html` files of the former web editor, now removed. OLED mode by default: `#000000` background, no glow, black threshold.
+- `src/app.rs`: application (eframe/egui), opened by `awall` without arguments. Preview drawn by `gfx.rs`. `src/forge.rs`: image or ASCII to grid, `.awall` files (JSON with settings and source image), also reads the `.html` files of the former web editor, now removed. OLED mode by default: `#000000` background and black threshold. The glow stays on: it follows the image, so black areas stay off.
 - `src/`: Rust engine (winit, glutin, glow). `view.rs` window and pace, `gfx.rs` rendering, `control.rs` socket and current wallpaper, `wall.rs` reads the `const D={...}` JSON.
 - `src/install.rs`: `awall install`, system detection, embedded extension and icon. A new version of the extension needs a new login.
 - `assets/cell.frag` then `assets/wall.frag`: per-character animation in a small texture, then drawing of the screen. Written in GLSL ES 2, translated to GLSL 3.30 by `gfx.rs` for the application.

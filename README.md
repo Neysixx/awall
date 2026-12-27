@@ -23,7 +23,7 @@ One small native binary: no browser, no video, almost no CPU.
 - **Six motions**, with adjustable strength, speed and frame rate.
 - **Detailed**: up to 1024 columns, with colors finer than the characters.
 - **Six character sets and five palettes**, or your own characters and the colors of the image.
-- **OLED first**: pure black background, dark pixels fully off.
+- **OLED first**: pure black background, dark areas fully off, bright colors kept.
 - **Behind your icons**: a real desktop background on GNOME, on every monitor.
 - **Discreet**: the animation stops when windows cover the desktop, and on battery.
 

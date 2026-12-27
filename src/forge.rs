@@ -28,6 +28,8 @@ pub const PALETTES: [(&str, Option<Ramp>); 6] = [
 pub const EFFECTS: [&str; 6] = ["Waves", "Drift", "Rain", "Sparkle", "Sweep", "Glitch"];
 /// Longest side of the image kept with the wallpaper, and of its fine colors.
 const PHOTO: u32 = 2560;
+/// Lights the gaps between characters. It follows the image, so black areas stay off.
+const GLOW: f32 = 45.0;
 
 /// Same names as the settings of the former web page, so its wallpapers still open.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
@@ -46,7 +48,7 @@ fn off() -> bool { false }
 impl Default for Settings {
     fn default() -> Self {
         Settings { cols: 400.0, set: SETS[0].0.into(), custom: " .oO@".into(), pal: PALETTES[0].0.into(),
-            con: 115.0, lum: 110.0, glow: 0.0, bg: "#000000".into(), inv: false, oled: true, black: 12.0,
+            con: 115.0, lum: 110.0, glow: GLOW, bg: "#000000".into(), inv: false, oled: true, black: 12.0,
             fx: 1, amt: 60.0, spd: 100.0, fps: 15.0, ratio: "screen".into() }
     }
 }
@@ -153,13 +155,13 @@ fn from_image(im: &RgbImage, s: &Settings, ratio: f32) -> Cells {
     let at = |q: f32| sorted[(sorted.len() as f32 * q) as usize];
     let lo = at(0.02);
     let hi = at(0.985).max(lo + 0.05);
-    // Below the threshold the character disappears; above it, the scale starts again from zero.
+    // Below the threshold the character disappears; just above it, brightness is soon back to normal.
     let cut = if s.oled { s.black / 100.0 } else { 0.0 };
     let tone = |v: f32| {
         let v = (v - lo) / (hi - lo);
         let v = if s.inv { 1.0 - v } else { v };
         let v = ((v - 0.5) * s.con / 100.0 + 0.5).clamp(0.0, 1.0).powf(100.0 / s.lum.max(1.0));
-        ((v - cut) / (1.0 - cut)).max(0.0)
+        if cut > 0.0 { v * ((v - cut) / 0.1).clamp(0.0, 1.0) } else { v }
     };
     let chars = rank(set.chars());
     let bright = gfx::brightness(&chars);
@@ -256,7 +258,9 @@ pub fn build(src: &Source, s: &Settings, screen: f32) -> Grid {
 impl Settings {
     pub fn set_oled(&mut self, on: bool) {
         self.oled = on;
-        (self.bg, self.glow) = if on { ("#000000".into(), 0.0) } else { ("#050a12".into(), 45.0) };
+        self.bg = if on { "#000000" } else { "#050a12" }.into();
+        // Up to 0.3.1 the OLED mode removed the glow, which made wallpapers very dark.
+        if self.glow == 0.0 { self.glow = GLOW }
         if on && self.black == 0.0 { self.black = 12.0 }
     }
 }
@@ -420,6 +424,20 @@ mod tests {
         assert!(p.settings == settings && p.grid.data == grid.data);
     }
 
+    #[test] fn oled_keeps_bright_colors() {
+        let src = Source::Image(photo());
+        let mut s = Settings::default();
+        let fine = |s: &Settings| build(&src, s, 1.6).fine.unwrap();
+        let oled = fine(&s);
+        s.set_oled(false);
+        let normal = fine(&s);
+        let bright = |p: &image::Rgb<u8>| luma(p.0.map(f32::from)) > 0.25 * 255.0;
+        assert!(normal.pixels().any(bright));
+        assert!(normal.pixels().zip(oled.pixels()).all(|(n, o)| !bright(n) || n == o));
+        s.glow = 0.0;
+        s.set_oled(true);
+        assert!(s.glow > 0.0 && s.bg == "#000000");
+    }
     #[test] fn oled_turns_blacks_off() {
         let src = Source::Image(photo());
         let normal = build(&src, &Settings { oled: false, ..Default::default() }, 1.6);
@@ -427,7 +445,7 @@ mod tests {
         let oled = build(&src, &s, 1.6);
         let black = |g: &Grid| g.data.chunks(4).filter(|p| p[3] == 0).count();
         assert!(black(&oled) > black(&normal));
-        assert!(dark_share(&oled, &s) > dark_share(&oled, &Settings { glow: 40.0, ..s.clone() }));
+        assert!(dark_share(&oled, &Settings { glow: 0.0, ..s.clone() }) > dark_share(&oled, &s));
         let old: Settings = serde_json::from_str(r##"{"bg":"#050a12"}"##).unwrap();
         assert!(!old.oled && old.black == 0.0);
     }
