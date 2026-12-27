@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/Neysixx/awall/compare/v0.3.1...v0.3.2) (2026-12-27)
+
+
+### Bug Fixes
+
+* keep wallpapers bright in OLED mode ([70ce98b](https://github.com/Neysixx/awall/commit/70ce98b5795057fc47c4a75434c39b30e0f1877f))
+
 ## [0.3.1](https://github.com/Neysixx/awall/compare/v0.3.0...v0.3.1) (2026-12-27)
 
 
