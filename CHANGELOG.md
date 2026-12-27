@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/Neysixx/awall/compare/v0.3.0...v0.3.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* compute the static blur of Blur my Shell only once ([2b8b030](https://github.com/Neysixx/awall/commit/2b8b030fe0459ccd8a5700f28a243d262ba0129e))
+
 ## [0.3.0](https://github.com/Neysixx/awall/compare/v0.2.0...v0.3.0) (2026-12-26)
 
 
